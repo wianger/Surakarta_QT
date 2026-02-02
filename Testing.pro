@@ -12,16 +12,15 @@ SOURCES += \
     ../NetworkLibrary/networkdata.cpp \
     ../NetworkLibrary/networkserver.cpp \
     ../NetworkLibrary/networksocket.cpp \
-    choose.cpp \
-    login.cpp \
+    logindialog.cpp \
     main.cpp \
     mainwindow.cpp \
-    settings.cpp \
+    setting.cpp \
     surakartaagent.cpp \
     surakartaboard.cpp \
-    surakartacommon.cpp \
     surakartagame.cpp \
     surakartapiece.cpp \
+    surakartareason.cpp \
     surakartarulemanager.cpp
 
 HEADERS += \
@@ -30,22 +29,19 @@ HEADERS += \
     ../NetworkLibrary/networksocket.h \
     GlobalRandomGenerator.h \
     SurakartaAgentBase.h \
-    choose.h \
-    login.h \
+    logindialog.h \
     mainwindow.h \
-    settings.h \
+    setting.h \
     surakartaagent.h \
     surakartaboard.h \
     surakartacommon.h \
     surakartagame.h \
     surakartapiece.h \
+    surakartareason.h \
     surakartarulemanager.h
 
 FORMS += \
-    choose.ui \
-    login.ui \
-    mainwindow.ui \
-    settings.ui
+    mainwindow.ui
 
 # Default rules for deployment.
 qnx: target.path = /tmp/$${TARGET}/bin

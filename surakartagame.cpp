@@ -1,46 +1,20 @@
 #include "surakartagame.h"
 #include <fstream>
 #include <iostream>
-#include <cmath>
 
-double calculateProportionOnPath(const QPainterPath &path, const QPointF &point) {
+qreal findNearearPercentage(const QPainterPath& path, const QPointF& point)
+{
     qreal minDistance = std::numeric_limits<qreal>::max();
-    qreal proportion = 0.0;
-    const int segments = 1000;
-    for (int i = 0; i <= segments; ++i) {
-        qreal percent = static_cast<qreal>(i) / segments;
-        QPointF currentPoint = path.pointAtPercent(percent);
-        qreal distance = QLineF(point, currentPoint).length();
-        if (distance < minDistance) {
+    qreal nearestPercentage = 0.0;
+    for (int t = 0; t <= 1; t += 0.01) {
+        QPointF pathPoint = path.pointAtPercent(t);
+        qreal distance = QLineF(pathPoint, point).length();
+        if(distance < minDistance){
             minDistance = distance;
-            proportion = percent;
+            nearestPercentage = t;
         }
     }
-
-    return proportion;
-}
-
-QPainterPath DrawLine(unsigned int SQUARE_SIZE, unsigned int var)
-{
-    QRectF rect(GAP_SIZE, GAP_SIZE, SIZE - GAP_SIZE * 2, SIZE - GAP_SIZE * 2);
-    QPainterPath path;
-    path.moveTo(QPointF(GAP_SIZE + SQUARE_SIZE * var, GAP_SIZE));
-    path.lineTo(QPointF(GAP_SIZE + SQUARE_SIZE * var, SIZE - GAP_SIZE));
-    rect.setRect(GAP_SIZE - SQUARE_SIZE * var, SIZE - GAP_SIZE - SQUARE_SIZE * var, SQUARE_SIZE * var * 2, SQUARE_SIZE * var * 2);
-    path.arcTo(rect, 0, -270);
-    path.arcMoveTo(rect, 90);
-    path.lineTo(SIZE - GAP_SIZE, SIZE - GAP_SIZE - SQUARE_SIZE * var);
-    rect.setRect(SIZE - GAP_SIZE - SQUARE_SIZE * var, SIZE - GAP_SIZE - SQUARE_SIZE * var, SQUARE_SIZE * var * 2, SQUARE_SIZE * var * 2);
-    path.arcTo(rect, 90, -270);
-    path.arcMoveTo(rect, 180);
-    path.lineTo(SIZE - GAP_SIZE - SQUARE_SIZE * var, GAP_SIZE);
-    rect.setRect(SIZE - GAP_SIZE - SQUARE_SIZE * var, GAP_SIZE - SQUARE_SIZE * var, SQUARE_SIZE * var * 2, SQUARE_SIZE * var * 2);
-    path.arcTo(rect, 180, -270);
-    path.arcMoveTo(rect, 270);
-    path.lineTo(GAP_SIZE, GAP_SIZE + SQUARE_SIZE * var);
-    rect.setRect(GAP_SIZE - SQUARE_SIZE * var, GAP_SIZE - SQUARE_SIZE * var, SQUARE_SIZE * var * 2, SQUARE_SIZE * var * 2);
-    path.arcTo(rect, -90, -270);
-    return path;
+    return nearestPercentage;
 }
 
 void SurakartaGame::StartGame(std::string file_name) {
@@ -51,19 +25,35 @@ void SurakartaGame::StartGame(std::string file_name) {
         brush.setColor(Qt::white);
         QRectF rect(GAP_SIZE, GAP_SIZE, SIZE - GAP_SIZE * 2, SIZE - GAP_SIZE * 2);
         board_->scene->addRect(rect, pen, brush);
-        unsigned int SQUARE_SIZE = (SIZE - 2 * GAP_SIZE) / (BOARDSIZE - 1);
-        for (unsigned int var = 1; var < BOARDSIZE / 2; ++var) {
-            QPainterPath path = DrawLine(SQUARE_SIZE, var);
+        std::cout<<board_size_<<std::endl;
+        for (unsigned int var = 1; var < board_size_ / 2; ++var) {
+            QPainterPath path;
+            path.moveTo(QPointF(GAP_SIZE + board_->square_size * var, GAP_SIZE));
+            path.lineTo(QPointF(GAP_SIZE + board_->square_size * var, SIZE - GAP_SIZE));
+            rect.setRect(GAP_SIZE - board_->square_size * var, SIZE - GAP_SIZE - board_->square_size * var, board_->square_size * var * 2, board_->square_size * var * 2);
+            path.arcTo(rect, 0, -270);
+            path.arcMoveTo(rect, 90);
+            path.lineTo(SIZE - GAP_SIZE, SIZE - GAP_SIZE - board_->square_size * var);
+            rect.setRect(SIZE - GAP_SIZE - board_->square_size * var, SIZE - GAP_SIZE - board_->square_size * var, board_->square_size * var * 2, board_->square_size * var * 2);
+            path.arcTo(rect, 90, -270);
+            path.arcMoveTo(rect, 180);
+            path.lineTo(SIZE - GAP_SIZE - board_->square_size * var, GAP_SIZE);
+            rect.setRect(SIZE - GAP_SIZE - board_->square_size * var, GAP_SIZE - board_->square_size * var, board_->square_size * var * 2, board_->square_size * var * 2);
+            path.arcTo(rect, 180, -270);
+            path.arcMoveTo(rect, 270);
+            path.lineTo(GAP_SIZE, GAP_SIZE + board_->square_size * var);
+            rect.setRect(GAP_SIZE - board_->square_size * var, GAP_SIZE - board_->square_size * var, board_->square_size * var * 2, board_->square_size * var * 2);
+            path.arcTo(rect, -90, -270);
             board_->scene->addPath(path);
             board_->paths.push_back(path);
         }
-        for (unsigned int y = 0; y < BOARDSIZE; y++) {
-            for (unsigned int x = 0; x < BOARDSIZE; x++) {
+        for (unsigned int y = 0; y < board_size_; y++) {
+            for (unsigned int x = 0; x < board_size_; x++) {
                 if (y < 2) {
-                    (*board_)[x][y] = std::make_shared<SurakartaPiece>(x, y, PieceColor::BLACK);
+                    (*board_)[x][y] = std::make_shared<SurakartaPiece>(x, y, p);
                     board_->scene->addItem((*board_)[x][y].get());
-                } else if (y >= BOARDSIZE - 2) {
-                    (*board_)[x][y] = std::make_shared<SurakartaPiece>(x, y, PieceColor::WHITE);
+                } else if (y >= board_size_ - 2) {
+                    (*board_)[x][y] = std::make_shared<SurakartaPiece>(x, y, ReverseColor(p));
                     board_->scene->addItem((*board_)[x][y].get());
                 } else {
                     (*board_)[x][y] = std::make_shared<SurakartaPiece>(x, y, PieceColor::NONE);
@@ -84,6 +74,7 @@ void SurakartaGame::StartGame(std::string file_name) {
 void SurakartaGame::SaveGame(std::string file_name) {
     std::ofstream fout(file_name);
     if(fout.is_open()){
+        std::cout<<file_name<<std::endl;
         fout<<"tnnd"<<std::endl;
         fout << (*board_);
         fout << (*game_info_);
@@ -104,14 +95,14 @@ void SurakartaGame::UpdateGameInfo(SurakartaIllegalMoveReason move_reason, Surak
     }
 }
 
-SurakartaMoveResponse SurakartaGame::Move(const SurakartaMove& move, bool is_ai) {
+SurakartaMoveResponse SurakartaGame::Move(const SurakartaMove& move) {
     Recover_Color();
     (*board_)[move.from.x][move.from.y]->setSelect(false);
     (*board_)[move.to.x][move.to.y]->setSelect(false);
     SurakartaBoard::selected_num = 0;
     SurakartaIllegalMoveReason move_reason = rule_manager_->JudgeMove(move);
-    std::cout<<move_reason<<std::endl;
     auto [end_reason, winner] = rule_manager_->JudgeEnd(move_reason);
+
     UpdateGameInfo(move_reason, end_reason, winner);
     if (move_reason == SurakartaIllegalMoveReason::LEGAL_NON_CAPTURE_MOVE) {
         std::swap((*board_)[move.to.x][move.to.y], (*board_)[move.from.x][move.from.y]);
@@ -119,67 +110,39 @@ SurakartaMoveResponse SurakartaGame::Move(const SurakartaMove& move, bool is_ai)
         (*board_)[move.from.x][move.from.y]->SetPosition(move.from);
         rule_manager_->OnUpdateBoard();
     } else if (move_reason == SurakartaIllegalMoveReason::LEGAL_CAPTURE_MOVE) {
-        if(!is_ai){
-            animation->setItem((*board_)[move.from.x][move.from.y].get());
-            QPainterPath path = board_->paths[rule_manager_->circle];
-            QPointF from = (*board_)[move.from.x][move.from.y]->CoorDinate();
-            QPointF to = (*board_)[move.to.x][move.to.y]->CoorDinate();
-            double p1 = calculateProportionOnPath(path, from);
-            double p2 = calculateProportionOnPath(path, to);
-            timeline->start();
-            if(rule_manager_->clock == 1){
-                //std::cout<<p1<<" "<<p2<<std::endl;
-                is_captured = true;
-                int k = 0;
-                while(std::fabs(p1 - p2) >= 0.0001)
-                {
-                    QPointF pos = path.pointAtPercent(p1) - from;
-                    animation->setPosAt(k / 10000.0, pos);
-                    //std::cout<<"ENTER1"<<std::endl;
-                    //std::cout<<p1<<std::endl;
-                    p1 += 0.0001, k++;
-                    if(p1 >= 1)
-                        p1 = 0;
-                    if(k >= 10000)
-                        k = 0;
-                }
-            }
-            else if(rule_manager_->clock == -1){
-                is_captured = true;
-                int k = 0;
-                //std::cout<<p1<<" "<<p2<<std::endl;
-                while(std::fabs(p1 - p2) >= 0.0001)
-                {
-                    QPointF pos = path.pointAtPercent(p1) - from;
-                    animation->setPosAt(k / 10000.0, pos);
-                    //std::cout<<"ENTER2"<<std::endl;
-                    //std::cout<<p1<<std::endl;
-                    p1 -= 0.0001, k++;
-                    if(p1 <= 0)
-                        p1 = 1;
-                    if(k >= 10000)
-                        k = 0;
-                }
-            }
-        }
-        if(is_ai){
-            std::cout<<"AI"<<std::endl;
-            (*board_)[move.to.x][move.to.y] = (*board_)[move.from.x][move.from.y];
-            (*board_)[move.to.x][move.to.y]->SetPosition(move.to);
-            (*board_)[move.from.x][move.from.y] = std::make_shared<SurakartaPiece>(move.from.x, move.from.y, PieceColor::NONE);
-            board_->scene->addItem((*board_)[move.from.x][move.from.y].get());
-            rule_manager_->OnUpdateBoard();
-        }
+        /*board_->animation->setTargetObject((*board_)[move.from.x][move.from.y].get());
+        board_->animation->setPropertyName("pos");
+        QPointF from = (*board_)[move.from.x][move.from.y]->CoorDinate(),
+            to = (*board_)[move.to.x][move.to.y]->CoorDinate();
+        QPainterPath path = board_->paths[rule_manager_->circle];
+        qreal percentage1 = findNearearPercentage(path, from),
+            percentage2 = findNearearPercentage(path, to);
+        board_->animation->setKeyValueAt(0, path.pointAtPercent(percentage1));
+        board_->animation->setKeyValueAt(1, path.pointAtPercent(percentage2));
+        board_->animation->start();*/
+        (*board_)[move.to.x][move.to.y] = (*board_)[move.from.x][move.from.y];
+        (*board_)[move.to.x][move.to.y]->SetPosition(move.to);
+        (*board_)[move.from.x][move.from.y] = std::make_shared<SurakartaPiece>(move.from.x, move.from.y, PieceColor::NONE);
+        rule_manager_->OnUpdateBoard();
     }
 
     SurakartaMoveResponse response(move_reason, end_reason, winner);
     return response;
 }
 
+void SurakartaGame::SetPlayer(QString play)
+{
+    if(play == "BLACK")
+        p = SurakartaPlayer::BLACK;
+    else if(play == "WHITE")
+        p = SurakartaPlayer::WHITE;
+    player = play;
+}
+
 void SurakartaGame::Recover_Color()
 {
-    for (unsigned int i = 0; i < BOARDSIZE; ++i) {
-        for (unsigned int j = 0; j < BOARDSIZE; ++j) {
+    for (unsigned int i = 0; i < board_size_; ++i) {
+        for (unsigned int j = 0; j < board_size_; ++j) {
             (*board_)[i][j]->Recover_Color();
             board_->scene->update();
         }
