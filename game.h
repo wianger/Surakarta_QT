@@ -1,9 +1,10 @@
-#ifndef SURAKARTAGAME_H
-#define SURAKARTAGAME_H
+#ifndef GAME_H
+#define GAME_H
+#pragma once
 
-#include <surakartarulemanager.h>
-#include <QGraphicsItemAnimation>
-#include <QTimeLine>
+#include "agentbase.h"
+#include "common.h"
+#include "rulemanager.h"
 
 class SurakartaMoveResponse {
 public:
@@ -39,19 +40,14 @@ public:
     SurakartaPlayer winner_;
 };
 
-class SurakartaGame: public QObject{
-    Q_OBJECT
+class SurakartaGame {
 public:
-    SurakartaGame(QWidget *parent = nullptr)
-        :board_(std::make_shared<SurakartaBoard>(parent)),
-        game_info_(std::make_shared<SurakartaGameInfo>()),
+    SurakartaGame(unsigned board_size = BOARD_SIZE, unsigned int max_no_capture_round = 40)
+        : board_size_(board_size),
+        board_(std::make_shared<SurakartaBoard>(board_size)),
+        game_info_(std::make_shared<SurakartaGameInfo>(max_no_capture_round)),
         rule_manager_(std::make_shared<SurakartaRuleManager>(board_, game_info_)),
-        is_captured(false) {
-        animation = new QGraphicsItemAnimation;
-        timeline = new QTimeLine(5000);
-        timeline->setFrameRange(0, 10000);
-        animation->setTimeLine(timeline);
-    }
+        agent_(std::make_shared<SurakartaAgentBase>(board_, game_info_, rule_manager_)) {}
 
 
     /**
@@ -63,7 +59,7 @@ public:
      * @brief Save the game to a file.
      * @param file_name The file name.
      */
-    void SaveGame(std::string file_name);
+    void SaveGame(std::string file_name) const;
 
     /**
      * @brief Update game info, this function should be called after each move.
@@ -76,26 +72,32 @@ public:
      * @param move The move to be made.
      * @return See SurakartaMoveResponse.
      */
-    SurakartaMoveResponse Move(const SurakartaMove& move, bool);
+    SurakartaMoveResponse Move(const SurakartaMove& move);
 
+    /**
+     * @brief Set the agent.
+     */
+    void SetAgent(std::shared_ptr<SurakartaAgentBase> agent) { agent_ = agent; }
+
+    unsigned int GetBoardSize() const { return board_size_; }
     std::shared_ptr<SurakartaBoard> GetBoard() const { return board_; }
     std::shared_ptr<SurakartaGameInfo> GetGameInfo() const { return game_info_; }
+    std::shared_ptr<SurakartaAgentBase> GetAgent() const { return agent_; }
     bool IsEnd() const { return game_info_->IsEnd(); }
 
     void SetRuleManager(std::shared_ptr<SurakartaRuleManager> rule_manager) {  // For testing.
         rule_manager_ = rule_manager;
     }
-    std::shared_ptr<SurakartaRuleManager> GetRuleManager() const { return rule_manager_; }  // For testing
-    void Recover_Color();
+    std::shared_ptr<SurakartaRuleManager> GetRuleManager() const { return rule_manager_; }  // For testing.
+
+    //    private:
+    unsigned int board_size_;
     std::shared_ptr<SurakartaBoard> board_;
     std::shared_ptr<SurakartaGameInfo> game_info_;
     std::shared_ptr<SurakartaRuleManager> rule_manager_;
-    QGraphicsItemAnimation *animation;
-    QTimeLine *timeline;
-    bool is_captured;
-    QString player;
-signals:
-    void capture();  
+    std::shared_ptr<SurakartaAgentBase> agent_;
+    unsigned int piece_r = 180 / board_size_;
+    bool GetRowCol(QPointF, QPointF);
+    QPoint coordinate(int i, int j);
 };
-
-#endif // SURAKARTAGAME_H
+#endif // GAME_H

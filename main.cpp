@@ -1,11 +1,16 @@
-#include <choose.h>
+#include <mainwindow.h>
+#include "choosedlg.h"
 
 #include <QApplication>
 
 int main(int argc, char *argv[])
 {
     QApplication a(argc, argv);
-    Choose choose;
-    choose.show();
-    return a.exec();
+    ChooseDlg dlg;
+    if(dlg.exec()){
+        MainWindow w;
+        w.show();
+        return a.exec();
+    };
+    return 0;
 }

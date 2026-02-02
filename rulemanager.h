@@ -1,7 +1,10 @@
-#ifndef SURAKARTARULEMANAGER_H
-#define SURAKARTARULEMANAGER_H
+#pragma once
 
-#include <surakartaboard.h>
+#include <iostream>
+#include <memory>
+#include <vector>
+#include "common.h"
+#include "board.h"
 
 class SurakartaRuleManager {
 public:
@@ -9,8 +12,13 @@ public:
 
     SurakartaRuleManager(std::shared_ptr<SurakartaBoard> board,
                          std::shared_ptr<SurakartaGameInfo> game_info)
-        : board_(std::const_pointer_cast<const SurakartaBoard>(board)),
+        : board_size_(board->board_size_),
+        board_(std::const_pointer_cast<const SurakartaBoard>(board)),
         game_info_(std::const_pointer_cast<const SurakartaGameInfo>(game_info)) {}
+
+    unsigned int GetBoardSize() {
+        return board_size_;
+    }
 
     virtual void OnUpdateBoard();
 
@@ -31,13 +39,21 @@ public:
      * @param postion The position of the piece.
      */
     virtual std::unique_ptr<std::vector<SurakartaPosition>> GetAllLegalTarget(const SurakartaPosition postion);
-    SurakartaPosition Row_Line(SurakartaPosition, unsigned int);
 
     //    protected:
+    unsigned int board_size_;
     std::shared_ptr<const SurakartaBoard> board_;
     std::shared_ptr<const SurakartaGameInfo> game_info_;
-    unsigned int winnum = 0, circle = 0;
-    int clock = 0;
-};
 
-#endif // SURAKARTARULEMANAGER_H
+public:
+    // TODO:
+    //  define your own functions/variables here
+    SurakartaPosition row_line(SurakartaPosition, unsigned int);
+    void HelloWorld();
+
+    void InlineHelloWorld() {
+        std::cout << "Hello World!" << std::endl;
+    }
+
+    int bye_world_ = 0;
+};

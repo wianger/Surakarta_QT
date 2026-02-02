@@ -1,8 +1,5 @@
-#include "surakartacommon.h"
-
-unsigned int BOARDSIZE = 6;
-unsigned int MAX_NO_CAPTURE_ROUND = 40;
-unsigned int CountDown = 3;
+#include "reason.h"
+#include <iostream>
 
 bool IsLegalMoveReason(SurakartaIllegalMoveReason reason) {
     switch (reason) {
@@ -154,4 +151,3 @@ std::istream& operator>>(std::istream& is, SurakartaEndReason& reason) {
     }
     return is;
 }
-
