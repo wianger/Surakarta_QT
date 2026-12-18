@@ -105,7 +105,7 @@ void SurakartaGame::UpdateGameInfo(SurakartaIllegalMoveReason move_reason, Surak
 }
 
 SurakartaMoveResponse SurakartaGame::Move(const SurakartaMove& move, bool is_ai) {
-    Recover_Color();
+    ClearHighlights();
     (*board_)[move.from.x][move.from.y]->setSelect(false);
     (*board_)[move.to.x][move.to.y]->setSelect(false);
     SurakartaBoard::selected_num = 0;
@@ -176,11 +176,11 @@ SurakartaMoveResponse SurakartaGame::Move(const SurakartaMove& move, bool is_ai)
     return response;
 }
 
-void SurakartaGame::Recover_Color()
+void SurakartaGame::ClearHighlights()
 {
     for (unsigned int i = 0; i < BOARDSIZE; ++i) {
         for (unsigned int j = 0; j < BOARDSIZE; ++j) {
-            (*board_)[i][j]->Recover_Color();
+            (*board_)[i][j]->ClearHighlight();
             board_->scene->update();
         }
     }

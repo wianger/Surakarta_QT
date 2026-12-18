@@ -1,13 +1,13 @@
 #include "surakartapiece.h"
 
 SurakartaPiece::SurakartaPiece()
-    : position_({0, 0}), color_(PieceColor::NONE), fixed_color_(PieceColor::NONE), is_selected(false) {}
+    : position_({0, 0}), color_(PieceColor::NONE), is_selected(false) {}
 
 SurakartaPiece::SurakartaPiece(unsigned int x, unsigned int y, PieceColor color)
-    : position_({x, y}), color_(color), fixed_color_(color), is_selected(false) {}
+    : position_({x, y}), color_(color), is_selected(false) {}
 
 SurakartaPiece::SurakartaPiece(SurakartaPosition position, PieceColor color)
-    : position_(position), color_(color), fixed_color_(color), is_selected(false) {}
+    : position_(position), color_(color), is_selected(false) {}
 
 void SurakartaPiece::SetPosition(SurakartaPosition position)
 {
@@ -25,7 +25,7 @@ void SurakartaPiece::setSelect(bool t)
     is_selected = t;
 }
 
-void SurakartaPiece::setFixedColor(PieceColor color) { fixed_color_ = color; }
+void SurakartaPiece::SetHighlight(Highlight highlight) { highlight_ = highlight; }
 
 void SurakartaPiece::Set(SurakartaPosition position, PieceColor color) {
     position_ = position;
@@ -53,20 +53,20 @@ QRectF SurakartaPiece::boundingRect() const
 
 void SurakartaPiece::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
 {
-    if(color_ != PieceColor::NONE){
-        if(color_ == PieceColor::WHITE)
-            painter->setBrush(Qt::white);
-        else if(color_ == PieceColor::BLACK)
-            painter->setBrush(Qt::black);
-        else if(color_ == PieceColor::YELLOW)
-            painter->setBrush(Qt::lightGray);
-        else if(color_ == PieceColor::RED)
-            painter->setBrush(Qt::yellow);
-        painter->drawEllipse(boundingRect());
-    }
+    if (highlight_ == Highlight::SELECTED)
+        painter->setBrush(Qt::lightGray);
+    else if (highlight_ == Highlight::TARGET)
+        painter->setBrush(Qt::yellow);
+    else if (color_ == PieceColor::WHITE)
+        painter->setBrush(Qt::white);
+    else if (color_ == PieceColor::BLACK)
+        painter->setBrush(Qt::black);
+    else
+        return;  // an empty square
+    painter->drawEllipse(boundingRect());
 }
 
-void SurakartaPiece::Recover_Color() { color_ = fixed_color_; }
+void SurakartaPiece::ClearHighlight() { highlight_ = Highlight::NONE; }
 
 QPointF SurakartaPiece::CoorDinate()
 {

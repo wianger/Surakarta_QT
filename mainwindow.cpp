@@ -237,7 +237,7 @@ void MainWindow::onPromptClicked()
                 SurakartaIllegalMoveReason reason = game->rule_manager_->JudgeMove(SurakartaMove(SurakartaBoard::from,
                                                                         SurakartaPosition(i, j), game->game_info_->current_player_));
                 if(reason == SurakartaIllegalMoveReason::LEGAL_CAPTURE_MOVE || reason == SurakartaIllegalMoveReason::LEGAL_NON_CAPTURE_MOVE){
-                    (*game->board_)[i][j]->SetColor(PieceColor::RED);
+                    (*game->board_)[i][j]->SetHighlight(SurakartaPiece::Highlight::TARGET);
                     game->board_->scene->update();
                 }
             }
@@ -247,7 +247,7 @@ void MainWindow::onPromptClicked()
 
 void MainWindow::canclePrompt()
 {
-    game->Recover_Color();
+    game->ClearHighlights();
     game->board_->scene->update();
 }
 
@@ -358,7 +358,6 @@ void MainWindow::on_back_clicked()
     if(reason == SurakartaIllegalMoveReason::ILLIGAL_NON_CAPTURE_MOVE){
         std::cout<<"ENTER"<<std::endl;
         (*game->board_)[m.from.x][m.from.y]->SetColor(ReverseColor(player));
-        (*game->board_)[m.from.x][m.from.y]->setFixedColor(ReverseColor(player));
     }
     game->board_->scene->update();
 }
@@ -392,11 +391,10 @@ void MainWindow::on_capture_clicked()
         game->timeline->stop();
         SurakartaPosition from = SurakartaBoard::from;
         SurakartaPosition to = SurakartaBoard::to;
-        PieceColor color = (*game->board_)[from.x][from.y]->GetFixColor();
+        PieceColor color = (*game->board_)[from.x][from.y]->GetColor();
         (*game->board_)[from.x][from.y] = std::make_shared<SurakartaPiece>(from, PieceColor::NONE);
         game->board_->scene->addItem((*game->board_)[from.x][from.y].get());
         (*game->board_)[to.x][to.y]->SetColor(color);
-        (*game->board_)[to.x][to.y]->setFixedColor(color);
         game->board_->scene->update();
     }
 }

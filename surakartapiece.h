@@ -17,22 +17,23 @@ public:
     void SetPosition(SurakartaPosition position);
     void SetColor(PieceColor color);
     void setSelect(bool);
-    void setFixedColor(PieceColor color);
+    /// How the piece is drawn on top of its colour: the selected piece, or a square it can move to.
+    enum class Highlight { NONE, SELECTED, TARGET };
+    void SetHighlight(Highlight highlight);
     void Set(SurakartaPosition position, PieceColor color);
     SurakartaPosition GetPosition() const;
     PieceColor GetColor() const;
-    PieceColor GetFixColor() {return fixed_color_;}
     bool GetSelect() const;
     friend std::ostream& operator<<(std::ostream& os, const SurakartaPiece& piece);
     QRectF boundingRect() const;
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *);
-    void Recover_Color();
+    void ClearHighlight();
     QPointF CoorDinate();
 
 private:
     SurakartaPosition position_;
     PieceColor color_;
-    PieceColor fixed_color_;
+    Highlight highlight_ = Highlight::NONE;
     unsigned int r = 180 / BOARDSIZE;
     bool is_selected;
 };

@@ -24,7 +24,7 @@ void SurakartaBoard::mousePressEvent(QMouseEvent *event)
     SurakartaPiece *surakartaPiece = dynamic_cast<SurakartaPiece*>(piece);
     if(surakartaPiece){
         if(!selected_num) {
-            surakartaPiece->SetColor(PieceColor::YELLOW);
+            surakartaPiece->SetHighlight(SurakartaPiece::Highlight::SELECTED);
             surakartaPiece->setSelect(true);
             from = surakartaPiece->GetPosition();
             selected_num ++;
@@ -33,7 +33,7 @@ void SurakartaBoard::mousePressEvent(QMouseEvent *event)
         }
         else if(selected_num == 1){
             if(surakartaPiece->GetSelect()) {
-                surakartaPiece->Recover_Color();
+                surakartaPiece->ClearHighlight();
                 surakartaPiece->setSelect(false);
                 from = SurakartaPosition(-1, -1);
                 selected_num --;

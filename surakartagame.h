@@ -86,7 +86,7 @@ public:
         rule_manager_ = rule_manager;
     }
     std::shared_ptr<SurakartaRuleManager> GetRuleManager() const { return rule_manager_; }  // For testing
-    void Recover_Color();
+    void ClearHighlights();
     std::shared_ptr<SurakartaBoard> board_;
     std::shared_ptr<SurakartaGameInfo> game_info_;
     std::shared_ptr<SurakartaRuleManager> rule_manager_;

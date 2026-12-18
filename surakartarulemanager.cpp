@@ -34,8 +34,8 @@ SurakartaIllegalMoveReason SurakartaRuleManager::JudgeMove(const SurakartaMove& 
         // The position is out of the board.
         return SurakartaIllegalMoveReason::OUT_OF_BOARD;
     }
-    PieceColor color1 = (*board_)[mf.x][mf.y]->GetFixColor();
-    PieceColor color2 = (*board_)[mt.x][mt.y]->GetFixColor();
+    PieceColor color1 = (*board_)[mf.x][mf.y]->GetColor();
+    PieceColor color2 = (*board_)[mt.x][mt.y]->GetColor();
     if (color1 == PieceColor::NONE) {
         // There is no piece at the position.
         return SurakartaIllegalMoveReason::NOT_PIECE;
@@ -70,7 +70,7 @@ SurakartaIllegalMoveReason SurakartaRuleManager::JudgeMove(const SurakartaMove& 
 
             do {
                 // 取出外圈上的所有棋子
-                if ((*board_)[start.x][start.y]->GetFixColor() != PieceColor::NONE) {
+                if ((*board_)[start.x][start.y]->GetColor() != PieceColor::NONE) {
                     t.push_back((*board_)[start.x][start.y]);
                 }
                 start.x += direction[0], start.y += direction[1];

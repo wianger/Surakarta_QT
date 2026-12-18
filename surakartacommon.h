@@ -11,10 +11,9 @@ extern unsigned int MAX_NO_CAPTURE_ROUND;
 extern unsigned int CountDown;
 
 using PieceColorMemoryType = int;
+// The values are the protocol's (END_OP sends them as numbers): BLACK 0, WHITE 1, NONE 2.
 enum class PieceColor : PieceColorMemoryType { BLACK,
                                                WHITE,
-                                               YELLOW,
-                                               RED,
                                                NONE,
                                                UNKNOWN
 };
