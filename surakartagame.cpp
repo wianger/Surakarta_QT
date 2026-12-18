@@ -1,24 +1,9 @@
 #include "surakartagame.h"
 #include <fstream>
 #include <iostream>
+#include <algorithm>
 #include <cmath>
-
-double calculateProportionOnPath(const QPainterPath &path, const QPointF &point) {
-    qreal minDistance = std::numeric_limits<qreal>::max();
-    qreal proportion = 0.0;
-    const int segments = 1000;
-    for (int i = 0; i <= segments; ++i) {
-        qreal percent = static_cast<qreal>(i) / segments;
-        QPointF currentPoint = path.pointAtPercent(percent);
-        qreal distance = QLineF(point, currentPoint).length();
-        if (distance < minDistance) {
-            minDistance = distance;
-            proportion = percent;
-        }
-    }
-
-    return proportion;
-}
+#include <QLineF>
 
 QPainterPath DrawLine(unsigned int SQUARE_SIZE, unsigned int var)
 {
@@ -104,76 +89,139 @@ void SurakartaGame::UpdateGameInfo(SurakartaIllegalMoveReason move_reason, Surak
     }
 }
 
+namespace {
+
+// Screen centre of a square.
+QPointF Centre(SurakartaPosition p) {
+    const unsigned int square = (SIZE - 2 * GAP_SIZE) / (BOARDSIZE - 1);
+    return QPointF(GAP_SIZE + p.x * square, GAP_SIZE + p.y * square);
+}
+
+// Square k of loop `ring`: four lines of BOARDSIZE squares, an arc between consecutive lines
+// (the same order as the rules' loops).
+SurakartaPosition LoopSquare(unsigned int ring, unsigned int k) {
+    const unsigned int n = BOARDSIZE, far = n - 1 - ring, j = k % n;
+    switch (k / n) {
+    case 0:
+        return {ring, j};
+    case 1:
+        return {j, far};
+    case 2:
+        return {far, n - 1 - j};
+    default:
+        return {n - 1 - j, ring};
+    }
+}
+
+}  // namespace
+
+std::vector<SurakartaPosition> SurakartaGame::CaptureRoute(SurakartaPosition from, SurakartaPosition to) const {
+    const unsigned int n = BOARDSIZE, len = 4 * n;
+    const PieceColor own = (*board_)[from.x][from.y]->GetColor();
+    for (unsigned int ring = 1; ring < n / 2; ring++) {
+        for (unsigned int start = 0; start < len; start++) {
+            if (LoopSquare(ring, start) != from)
+                continue;
+            for (const unsigned int step : {1u, len - 1}) {
+                std::vector<SurakartaPosition> route{from};
+                bool arc = false;
+                for (unsigned int i = start, moved = 0; moved < len; moved++) {
+                    if (step == 1 ? i % n == n - 1 : i % n == 0)
+                        arc = true;
+                    i = (i + step) % len;
+                    const SurakartaPosition p = LoopSquare(ring, i);
+                    route.push_back(p);
+                    if (p == from)  // the moving piece has left its square
+                        continue;
+                    const PieceColor color = (*board_)[p.x][p.y]->GetColor();
+                    if (color == PieceColor::NONE)
+                        continue;
+                    if (arc && color != own && p == to)
+                        return route;
+                    break;
+                }
+            }
+        }
+    }
+    return {};
+}
+
+QPainterPath SurakartaGame::RoutePath(const std::vector<SurakartaPosition>& squares) const {
+    QPainterPath path(Centre(squares.front()));
+    for (std::size_t k = 1; k < squares.size(); k++) {
+        const SurakartaPosition a = squares[k - 1], b = squares[k];
+        const int dx = int(a.x) - int(b.x), dy = int(a.y) - int(b.y);
+        if (dx * dx + dy * dy == 1) {  // neighbours on a line
+            path.lineTo(Centre(b));
+            continue;
+        }
+        // Around a corner: both ends are `ring` squares from the corner they share; the arc is
+        // the 3/4 circle about it that stays outside the board.
+        const unsigned int n = BOARDSIZE;
+        const SurakartaPosition corner((a.x == 0 || b.x == 0) ? 0 : n - 1, (a.y == 0 || b.y == 0) ? 0 : n - 1);
+        const QPointF c = Centre(corner), pa = Centre(a), pb = Centre(b);
+        const qreal r = QLineF(c, pa).length();
+        const QRectF box(c.x() - r, c.y() - r, 2 * r, 2 * r);
+        const qreal start = QLineF(c, pa).angle();  // Qt angles: degrees, counter-clockwise
+        QPainterPath arc(pa);
+        arc.arcTo(box, start, 270);
+        const qreal sweep = QLineF(arc.currentPosition(), pb).length() < 1 ? 270 : -270;
+        path.arcTo(box, start, sweep);
+    }
+    return path;
+}
+
+void SurakartaGame::Animate(std::shared_ptr<SurakartaPiece> piece, const QPainterPath& route) {
+    moving_ = std::move(piece);
+    route_ = route;
+    moving_->setPos(route_.pointAtPercent(0) - route_.pointAtPercent(1));
+    moving_->setZValue(1);  // above the other pieces while travelling
+    animation_->setDuration(std::clamp(int(route_.length() * 2), 250, 1500));
+    animation_->start();
+}
+
 SurakartaMoveResponse SurakartaGame::Move(const SurakartaMove& move, bool is_ai) {
+    (void)is_ai;
+    FinishAnimation();  // a move made during an animation: show the previous one at its end
     ClearHighlights();
     (*board_)[move.from.x][move.from.y]->setSelect(false);
     (*board_)[move.to.x][move.to.y]->setSelect(false);
     SurakartaBoard::selected_num = 0;
     SurakartaIllegalMoveReason move_reason = rule_manager_->JudgeMove(move);
-    std::cout<<move_reason<<std::endl;
     auto [end_reason, winner] = rule_manager_->JudgeEnd(move_reason);
+    // The route must be found on the board before the move.
+    const std::vector<SurakartaPosition> route = move_reason == SurakartaIllegalMoveReason::LEGAL_CAPTURE_MOVE
+                                                     ? CaptureRoute(move.from, move.to)
+                                                     : std::vector<SurakartaPosition>{move.from, move.to};
     UpdateGameInfo(move_reason, end_reason, winner);
     if (move_reason == SurakartaIllegalMoveReason::LEGAL_NON_CAPTURE_MOVE) {
         std::swap((*board_)[move.to.x][move.to.y], (*board_)[move.from.x][move.from.y]);
         (*board_)[move.to.x][move.to.y]->SetPosition(move.to);
         (*board_)[move.from.x][move.from.y]->SetPosition(move.from);
-        rule_manager_->OnUpdateBoard();
     } else if (move_reason == SurakartaIllegalMoveReason::LEGAL_CAPTURE_MOVE) {
-        if(!is_ai){
-            animation->setItem((*board_)[move.from.x][move.from.y].get());
-            QPainterPath path = board_->paths[rule_manager_->circle];
-            QPointF from = (*board_)[move.from.x][move.from.y]->CoorDinate();
-            QPointF to = (*board_)[move.to.x][move.to.y]->CoorDinate();
-            double p1 = calculateProportionOnPath(path, from);
-            double p2 = calculateProportionOnPath(path, to);
-            timeline->start();
-            if(rule_manager_->clock == 1){
-                //std::cout<<p1<<" "<<p2<<std::endl;
-                is_captured = true;
-                int k = 0;
-                while(std::fabs(p1 - p2) >= 0.0001)
-                {
-                    QPointF pos = path.pointAtPercent(p1) - from;
-                    animation->setPosAt(k / 10000.0, pos);
-                    //std::cout<<"ENTER1"<<std::endl;
-                    //std::cout<<p1<<std::endl;
-                    p1 += 0.0001, k++;
-                    if(p1 >= 1)
-                        p1 = 0;
-                    if(k >= 10000)
-                        k = 0;
-                }
-            }
-            else if(rule_manager_->clock == -1){
-                is_captured = true;
-                int k = 0;
-                //std::cout<<p1<<" "<<p2<<std::endl;
-                while(std::fabs(p1 - p2) >= 0.0001)
-                {
-                    QPointF pos = path.pointAtPercent(p1) - from;
-                    animation->setPosAt(k / 10000.0, pos);
-                    //std::cout<<"ENTER2"<<std::endl;
-                    //std::cout<<p1<<std::endl;
-                    p1 -= 0.0001, k++;
-                    if(p1 <= 0)
-                        p1 = 1;
-                    if(k >= 10000)
-                        k = 0;
-                }
-            }
-        }
-        if(is_ai){
-            std::cout<<"AI"<<std::endl;
-            (*board_)[move.to.x][move.to.y] = (*board_)[move.from.x][move.from.y];
-            (*board_)[move.to.x][move.to.y]->SetPosition(move.to);
-            (*board_)[move.from.x][move.from.y] = std::make_shared<SurakartaPiece>(move.from.x, move.from.y, PieceColor::NONE);
-            board_->scene->addItem((*board_)[move.from.x][move.from.y].get());
-            rule_manager_->OnUpdateBoard();
-        }
+        captured_ = (*board_)[move.to.x][move.to.y];  // stays on the scene until the mover arrives
+        (*board_)[move.to.x][move.to.y] = (*board_)[move.from.x][move.from.y];
+        (*board_)[move.to.x][move.to.y]->SetPosition(move.to);
+        (*board_)[move.from.x][move.from.y] = std::make_shared<SurakartaPiece>(move.from.x, move.from.y, PieceColor::NONE);
+        board_->scene->addItem((*board_)[move.from.x][move.from.y].get());
     }
+    if (IsLegalMoveReason(move_reason) && route.size() >= 2)
+        Animate((*board_)[move.to.x][move.to.y], RoutePath(route));
+    rule_manager_->OnUpdateBoard();
 
     SurakartaMoveResponse response(move_reason, end_reason, winner);
     return response;
+}
+
+void SurakartaGame::FinishAnimation()
+{
+    animation_->stop();
+    if (moving_) {
+        moving_->setPos(0, 0);
+        moving_->setZValue(0);
+        moving_.reset();
+    }
+    captured_.reset();  // the captured piece leaves the scene with its last owner
 }
 
 void SurakartaGame::ClearHighlights()

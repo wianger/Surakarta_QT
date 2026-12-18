@@ -72,7 +72,6 @@ private slots:
     void on_back_clicked();
     void on_jump_clicked();
     void onMoveClicked();
-    void on_capture_clicked();
 };
 
 #endif // MAINWINDOW_H

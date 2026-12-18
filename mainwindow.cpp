@@ -153,7 +153,6 @@ void MainWindow::restartGame()
         connect(game->board_.get(), SIGNAL(promt()), this, SLOT(onPromptClicked()));
         connect(game->board_.get(), SIGNAL(cancle()), this, SLOT(canclePrompt()));
         connect(game->board_.get(), SIGNAL(move()), this, SLOT(onMoveClicked()));
-        connect(ui->capture, &QPushButton::clicked, this, &MainWindow::on_capture_clicked);
         updatePlayerInfo();
         SurakartaBoard::selected_num = 0;
         restTime = CountDown;
@@ -383,19 +382,3 @@ void MainWindow::onMoveClicked()
         endGame("", "");
     }
 }
-
-void MainWindow::on_capture_clicked()
-{
-    if(game->is_captured){
-        game->is_captured = false;
-        game->timeline->stop();
-        SurakartaPosition from = SurakartaBoard::from;
-        SurakartaPosition to = SurakartaBoard::to;
-        PieceColor color = (*game->board_)[from.x][from.y]->GetColor();
-        (*game->board_)[from.x][from.y] = std::make_shared<SurakartaPiece>(from, PieceColor::NONE);
-        game->board_->scene->addItem((*game->board_)[from.x][from.y].get());
-        (*game->board_)[to.x][to.y]->SetColor(color);
-        game->board_->scene->update();
-    }
-}
-

@@ -265,25 +265,6 @@
      <string>跳转</string>
     </property>
    </widget>
-   <widget class="QPushButton" name="capture">
-    <property name="geometry">
-     <rect>
-      <x>1050</x>
-      <y>120</y>
-      <width>91</width>
-      <height>41</height>
-     </rect>
-    </property>
-    <property name="font">
-     <font>
-      <family>华文行楷</family>
-      <pointsize>20</pointsize>
-     </font>
-    </property>
-    <property name="text">
-     <string>吃子</string>
-    </property>
-   </widget>
   </widget>
   <widget class="QMenuBar" name="menubar">
    <property name="geometry">

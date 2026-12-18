@@ -2,8 +2,8 @@
 #define SURAKARTAGAME_H
 
 #include <surakartarulemanager.h>
-#include <QGraphicsItemAnimation>
-#include <QTimeLine>
+#include <QPainterPath>
+#include <QVariantAnimation>
 
 class SurakartaMoveResponse {
 public:
@@ -46,11 +46,14 @@ public:
         :board_(std::make_shared<SurakartaBoard>(parent)),
         game_info_(std::make_shared<SurakartaGameInfo>()),
         rule_manager_(std::make_shared<SurakartaRuleManager>(board_, game_info_)),
-        is_captured(false) {
-        animation = new QGraphicsItemAnimation;
-        timeline = new QTimeLine(5000);
-        timeline->setFrameRange(0, 10000);
-        animation->setTimeLine(timeline);
+        animation_(new QVariantAnimation(this)) {
+        animation_->setStartValue(0.0);
+        animation_->setEndValue(1.0);
+        connect(animation_, &QVariantAnimation::valueChanged, this, [this](const QVariant& v) {
+            if (moving_)
+                moving_->setPos(route_.pointAtPercent(v.toReal()) - route_.pointAtPercent(1));
+        });
+        connect(animation_, &QVariantAnimation::finished, this, &SurakartaGame::FinishAnimation);
     }
 
 
@@ -87,12 +90,27 @@ public:
     }
     std::shared_ptr<SurakartaRuleManager> GetRuleManager() const { return rule_manager_; }  // For testing
     void ClearHighlights();
+    /// Ends a running move animation: the piece lands on its square, a captured piece disappears.
+    void FinishAnimation();
     std::shared_ptr<SurakartaBoard> board_;
     std::shared_ptr<SurakartaGameInfo> game_info_;
     std::shared_ptr<SurakartaRuleManager> rule_manager_;
-    QGraphicsItemAnimation *animation;
-    QTimeLine *timeline;
-    bool is_captured;
+
+private:
+    /// Squares a capture from `from` to `to` passes through, `from` and `to` included, along the
+    /// loop and direction where `to` is the first piece met after an arc; empty if there is none.
+    std::vector<SurakartaPosition> CaptureRoute(SurakartaPosition from, SurakartaPosition to) const;
+    /// The on-screen path through `squares`: straight between neighbours, a 3/4 circle around a
+    /// corner where the loop leaves the board.
+    QPainterPath RoutePath(const std::vector<SurakartaPosition>& squares) const;
+    /// Shows `piece`, already on its new square, travelling along `route` to it.
+    void Animate(std::shared_ptr<SurakartaPiece> piece, const QPainterPath& route);
+
+    QVariantAnimation* animation_;
+    QPainterPath route_;
+    std::shared_ptr<SurakartaPiece> moving_;    // the piece being animated
+    std::shared_ptr<SurakartaPiece> captured_;  // shown until the capturing piece arrives
+public:
     QString player;
 signals:
     void capture();  
