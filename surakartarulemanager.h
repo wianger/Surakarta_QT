@@ -26,11 +26,6 @@ public:
      */
     virtual std::pair<SurakartaEndReason, SurakartaPlayer> JudgeEnd(const SurakartaIllegalMoveReason reason);
 
-    /**
-     * @brief Get all legal target positions of a piece.
-     * @param postion The position of the piece.
-     */
-    virtual std::unique_ptr<std::vector<SurakartaPosition>> GetAllLegalTarget(const SurakartaPosition postion);
     SurakartaPosition Row_Line(SurakartaPosition, unsigned int);
 
     //    protected:

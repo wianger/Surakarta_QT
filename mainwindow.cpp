@@ -1,7 +1,5 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
-#include <string>
-#include <iostream>
 
 MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned int round, QWidget *parent)
     : QMainWindow(parent)
@@ -37,7 +35,6 @@ void MainWindow::Move(SurakartaMove move, bool is_ai)
     file.flush();
     if(is_net)
         sendMessage(data.op, data.data1, data.data2, "");
-    //timer->stop();
     game->Move(move, is_ai);
     restTime = CountDown;
     ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
@@ -293,7 +290,6 @@ void MainWindow::on_reappear_clicked()
 
 void MainWindow::on_next_clicked()
 {
-    std::cout<<step<<"<"<<move.size()<<std::endl;
     if(step < move.size() - 1 || step == 0){
         if(!file_open){
             file.open(QIODevice::ReadOnly);
@@ -301,7 +297,6 @@ void MainWindow::on_next_clicked()
             move = record.split(" ");
             file_open = true;
         }
-        std::cout<<"step"<<step<<" ";
         const QStringList ends = move[step].split('-');  // "A1-B2"
         SurakartaPlayer player;
         SurakartaPosition from = StringToPosition(ends[0]);
@@ -325,7 +320,6 @@ void MainWindow::on_next_clicked()
 void MainWindow::on_back_clicked()
 {
     step--;
-    std::cout<<"step"<<step<<" ";
     const QStringList ends = move[step].split('-');  // "A1-B2", undone from B2 back to A1
     SurakartaPlayer player;
     SurakartaPosition to = StringToPosition(ends[0]);
@@ -337,12 +331,10 @@ void MainWindow::on_back_clicked()
     game->game_info_->current_player_ = player;
     SurakartaMove m = SurakartaMove(from, to, player);
     SurakartaIllegalMoveReason reason = game->rule_manager_->JudgeMove(m);
-    std::cout<<reason<<std::endl;
     std::swap((*game->board_)[m.to.x][m.to.y], (*game->board_)[m.from.x][m.from.y]);
     (*game->board_)[m.to.x][m.to.y]->SetPosition(m.to);
     (*game->board_)[m.from.x][m.from.y]->SetPosition(m.from);
     if(reason == SurakartaIllegalMoveReason::ILLIGAL_NON_CAPTURE_MOVE){
-        std::cout<<"ENTER"<<std::endl;
         (*game->board_)[m.from.x][m.from.y]->SetColor(ReverseColor(player));
     }
     game->board_->scene->update();

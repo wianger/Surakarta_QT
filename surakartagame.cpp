@@ -66,16 +66,6 @@ void SurakartaGame::StartGame(std::string file_name) {
     rule_manager_->OnUpdateBoard();
 }
 
-void SurakartaGame::SaveGame(std::string file_name) {
-    std::ofstream fout(file_name);
-    if(fout.is_open()){
-        fout<<"tnnd"<<std::endl;
-        fout << (*board_);
-        fout << (*game_info_);
-        fout.close();
-    }
-}
-
 void SurakartaGame::UpdateGameInfo(SurakartaIllegalMoveReason move_reason, SurakartaEndReason end_reason, SurakartaPlayer winner) {
     if (move_reason == SurakartaIllegalMoveReason::LEGAL_CAPTURE_MOVE) {
         game_info_->last_captured_round_ = game_info_->num_round_;

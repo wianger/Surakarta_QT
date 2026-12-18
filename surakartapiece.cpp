@@ -27,11 +27,6 @@ void SurakartaPiece::setSelect(bool t)
 
 void SurakartaPiece::SetHighlight(Highlight highlight) { highlight_ = highlight; }
 
-void SurakartaPiece::Set(SurakartaPosition position, PieceColor color) {
-    position_ = position;
-    color_ = color;
-}
-
 SurakartaPosition SurakartaPiece::GetPosition() const { return position_; }
 
 PieceColor SurakartaPiece::GetColor() const { return color_; }

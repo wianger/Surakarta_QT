@@ -38,9 +38,7 @@ public:
     void Move(SurakartaMove, bool);
     void SetNetInfo(QString, QString, QString, QString, QString);
     void SetNet(bool t) { is_net = t; }
-    void removeGameView();
     void play();
-    void init();
 
 private:
     Ui::MainWindow *ui;

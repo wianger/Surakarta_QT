@@ -1,7 +1,6 @@
 #include "settings.h"
 #include "ui_settings.h"
 #include "mainwindow.h"
-#include <iostream>
 
 Settings::Settings(QWidget *parent)
     : QDialog(parent)
@@ -39,7 +38,6 @@ void Settings::on_Confirm_clicked()
             if(is_start){
                 MainWindow *w = new MainWindow(boardsize, countdown, round);
                 if(!is_local){
-                    std::cout<<"11111111111111"<<std::endl;
                     w->SetNetInfo(_username, _player, _room, _port, _ip);
                     w->SetNet(true);
                     w->connectToServer();

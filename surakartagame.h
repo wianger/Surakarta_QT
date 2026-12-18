@@ -63,12 +63,6 @@ public:
     void StartGame(std::string file_name = "");
 
     /**
-     * @brief Save the game to a file.
-     * @param file_name The file name.
-     */
-    void SaveGame(std::string file_name);
-
-    /**
      * @brief Update game info, this function should be called after each move.
      * @param reason SurakartaIllegalMoveReason.
      */
@@ -112,8 +106,6 @@ private:
     std::shared_ptr<SurakartaPiece> captured_;  // shown until the capturing piece arrives
 public:
     QString player;
-signals:
-    void capture();  
 };
 
 #endif // SURAKARTAGAME_H

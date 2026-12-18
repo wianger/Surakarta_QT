@@ -208,10 +208,3 @@ std::pair<SurakartaEndReason, SurakartaPlayer> SurakartaRuleManager::JudgeEnd(co
     return std::make_pair(SurakartaEndReason::NONE, SurakartaPlayer::NONE);
 }
 
-std::unique_ptr<std::vector<SurakartaPosition>> SurakartaRuleManager::GetAllLegalTarget(const SurakartaPosition postion) {
-    // TODO:
-    // We don't test this function, you don't need to implement this function if you don't need it.
-    (void)postion;
-    return std::make_unique<std::vector<SurakartaPosition>>();
-}
-

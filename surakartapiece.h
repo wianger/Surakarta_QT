@@ -20,7 +20,6 @@ public:
     /// How the piece is drawn on top of its colour: the selected piece, or a square it can move to.
     enum class Highlight { NONE, SELECTED, TARGET };
     void SetHighlight(Highlight highlight);
-    void Set(SurakartaPosition position, PieceColor color);
     SurakartaPosition GetPosition() const;
     PieceColor GetColor() const;
     bool GetSelect() const;
