@@ -19,6 +19,7 @@ MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned 
     ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
     connect(socket->base(), &QTcpSocket::connected, this, &MainWindow::connected_successfully);
     connect(socket, &NetworkSocket::receive, this, &MainWindow::receiveMessage);
+    connect(ui->send_msg, &QPushButton::clicked, this, &MainWindow::onSendMsgClicked);
     file.setFileName("C:\\Surakarta\\Testing\\game.txt");
     if(!is_net)
         timer->start(1000);
@@ -200,16 +201,30 @@ void MainWindow::receiveMessage(NetworkData data) {
 
 void MainWindow::onSendMsgClicked()
 {
-    QString message = ui->send_edit->text();
-    sendMessage(OPCODE::CHAT_OP,  _username, message, "");
+    const QString message = ui->send_edit->text();
+    if (message.isEmpty())
+        return;
+    if (!is_net) {
+        QMessageBox::information(this, "聊天", "联机对战时才能聊天");
+        return;
+    }
+    // The protocol forbids spaces, other separators and Chinese in any data field.
+    for (const QChar c : message)
+        if (c.isSpace() || c.unicode() > 127) {
+            QMessageBox::information(this, "聊天", "聊天内容只能用英文字母、数字和符号，不能有空格或中文（协议规定）");
+            return;
+        }
+    sendMessage(OPCODE::CHAT_OP, _username, message, "");
 }
 
 MainWindow::~MainWindow() {
-    delete ui;
+    // The board widget is owned by the game (shared_ptr) but is also a child of the central
+    // widget, which Qt deletes after this body: take it out first so it is deleted once.
+    game->board_->setParent(nullptr);
+    delete agent;
     delete game;
-    delete timer;
-    delete socket;
-    file.close();
+    delete ui;
+    file.close();  // timer and socket are children of the window
 }
 
 void MainWindow::onPromptClicked()
