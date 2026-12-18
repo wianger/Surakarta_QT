@@ -129,6 +129,18 @@ struct SurakartaMove {
         : from(from), to(to), player(player) {}
 };
 
+/**
+ * @brief Protocol coordinates: a letter for x (A = 0) and a number for y counted from 1 on
+ *        Black's side, e.g. A1 is Black's corner at the start. "A10" works on 10x10 boards.
+ */
+inline QString PositionToString(const SurakartaPosition& p) {
+    return QChar(char('A' + p.x)) + QString::number(p.y + 1);
+}
+
+inline SurakartaPosition StringToPosition(const QString& s) {
+    return SurakartaPosition(s.at(0).toLatin1() - 'A', s.mid(1).toUInt() - 1);
+}
+
 struct SurakartaGameInfo {
     SurakartaPlayer current_player_;
     unsigned int num_round_;

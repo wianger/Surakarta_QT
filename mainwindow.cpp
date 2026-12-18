@@ -39,8 +39,7 @@ void MainWindow::Move(SurakartaMove move, bool is_ai)
         file_open = true;
         file.open(QIODevice::WriteOnly);
     }
-    NetworkData data = NetworkData(OPCODE::MOVE_OP, QString(char('A'+move.from.x)) + QString::number(move.from.y),
-                                   QString(char('A'+move.to.x)) + QString::number(move.to.y), "");
+    NetworkData data = NetworkData(OPCODE::MOVE_OP, PositionToString(move.from), PositionToString(move.to), "");
     file.write((data.data1 + "-" + data.data2 + " ").toUtf8());
     file.flush();
     if(is_net)
@@ -199,10 +198,8 @@ void MainWindow::receiveMessage(NetworkData data) {
         }
     }
     else if(data.op == OPCODE::MOVE_OP){
-        std::string t = data.data1.toStdString();
-        SurakartaPosition from = SurakartaPosition((t[0] - 65), (t[1] - 48));
-        t = data.data2.toStdString();
-        SurakartaPosition to = SurakartaPosition((t[0] - 65), (t[1] - 48));
+        SurakartaPosition from = StringToPosition(data.data1);
+        SurakartaPosition to = StringToPosition(data.data2);
         SurakartaMove move = SurakartaMove(from, to, game->game_info_->current_player_);
         Move(move, false);
         if(is_ai){
@@ -319,11 +316,10 @@ void MainWindow::on_next_clicked()
             file_open = true;
         }
         std::cout<<"step"<<step<<" ";
-        std::string t = move[step].toStdString();
+        const QStringList ends = move[step].split('-');  // "A1-B2"
         SurakartaPlayer player;
-        SurakartaPosition from = SurakartaPosition((t[0] - 65), (t[1] - 48));
-        SurakartaPosition to = SurakartaPosition((t[3] - 65), (t[4] - 48));
-        std::cout<<t[0]<<t[1]<<" "<<t[3]<<t[4]<<std::endl;
+        SurakartaPosition from = StringToPosition(ends[0]);
+        SurakartaPosition to = StringToPosition(ends[1]);
         if(step % 2)
             player = SurakartaPlayer::WHITE;
         else
@@ -344,11 +340,10 @@ void MainWindow::on_back_clicked()
 {
     step--;
     std::cout<<"step"<<step<<" ";
-    std::string t = move[step].toStdString();
+    const QStringList ends = move[step].split('-');  // "A1-B2", undone from B2 back to A1
     SurakartaPlayer player;
-    SurakartaPosition to = SurakartaPosition((t[0] - 65), (t[1] - 48));
-    SurakartaPosition from = SurakartaPosition((t[3] - 65), (t[4] - 48));
-    std::cout<<t[0]<<t[1]<<" "<<t[3]<<t[4]<<std::endl;
+    SurakartaPosition to = StringToPosition(ends[0]);
+    SurakartaPosition from = StringToPosition(ends[1]);
     if(step % 2)
         player = SurakartaPlayer::WHITE;
     else
