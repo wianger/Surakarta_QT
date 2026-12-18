@@ -205,6 +205,24 @@ inline QString player2str(SurakartaPlayer pl)
     return player;
 }
 
+/// The letter that ends a game record ("A1-B2 ... C#"): S, C, R, T or I.
+inline QChar endReasonLetter(SurakartaEndReason endReason) {
+    switch (endReason) {
+    case SurakartaEndReason::STALEMATE:
+        return 'S';
+    case SurakartaEndReason::CHECKMATE:
+        return 'C';
+    case SurakartaEndReason::RESIGN:
+        return 'R';
+    case SurakartaEndReason::TIMEOUT:
+        return 'T';
+    case SurakartaEndReason::ILLIGAL_MOVE:
+        return 'I';
+    default:
+        return '?';
+    }
+}
+
 inline QString endReason2String(SurakartaEndReason endReason) {
     switch (endReason) {
     case SurakartaEndReason::NONE:

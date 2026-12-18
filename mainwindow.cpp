@@ -1,6 +1,8 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 #include <algorithm>
+#include <QDir>
+#include <QFileInfo>
 
 MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned int round, QWidget *parent)
     : QMainWindow(parent)
@@ -21,16 +23,18 @@ MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned 
     connect(socket->base(), &QTcpSocket::connected, this, &MainWindow::connected_successfully);
     connect(socket, &NetworkSocket::receive, this, &MainWindow::receiveMessage);
     connect(ui->send_msg, &QPushButton::clicked, this, &MainWindow::onSendMsgClicked);
-    file.setFileName("C:\\Surakarta\\Testing\\game.txt");
+    QDir().mkpath("record/client");  // the record path the course's test scripts read
+    file.setFileName("record/client/" + QString(kTeam) + ".txt");
     if(!is_net)
         timer->start(1000);
 }
 
 void MainWindow::Move(SurakartaMove move, bool is_ai)
 {
-    if(!file_open){
-        file_open = true;
-        file.open(QIODevice::WriteOnly);
+    if (!file_open) {
+        file_open = true;  // a new game: start the record afresh
+        if (!file.open(QIODevice::WriteOnly))
+            QMessageBox::warning(this, "行棋记录", "写不了行棋记录：" + QFileInfo(file).absoluteFilePath());
     }
     NetworkData data = NetworkData(OPCODE::MOVE_OP, PositionToString(move.from), PositionToString(move.to), "");
     file.write((data.data1 + "-" + data.data2 + " ").toUtf8());
@@ -58,9 +62,17 @@ void MainWindow::aiMove()
     auto move = agent->CalculateMove();
     Move(move, true);
     if(!is_net && game->game_info_->IsEnd()){
-        file.write((endReason2String(game->game_info_->end_reason_) + "#").toUtf8());
+        finishRecord(game->game_info_->end_reason_);
         endGame("", "");
     }
+}
+
+void MainWindow::finishRecord(SurakartaEndReason reason)
+{
+    if (!file.isOpen())
+        return;
+    file.write((QString(endReasonLetter(reason)) + "#").toUtf8());
+    file.close();
 }
 
 void MainWindow::updatePlayerInfo()
@@ -77,6 +89,7 @@ void MainWindow::updateCountdown()
     } else {
         timer->stop();
         if(!is_net){
+            finishRecord(SurakartaEndReason::TIMEOUT);
             endGame(endReason2String(SurakartaEndReason::TIMEOUT), player2str(ReverseColor(game->game_info_->current_player_)));
         }
     }
@@ -193,7 +206,7 @@ void MainWindow::receiveMessage(NetworkData data) {
         }
     }
     else if(data.op == OPCODE::END_OP){
-        file.write((data.data2 + "#").toUtf8());
+        finishRecord(static_cast<SurakartaEndReason>(data.data2.toInt()));  // END_OP sends the number
         endGame(data.data2, data.data3);
     }
     else if(data.op == OPCODE::REJECT_OP)
@@ -278,6 +291,7 @@ void MainWindow::on_resigne_clicked()
 {
     sendMessage(OPCODE::RESIGN_OP, "", "", "");
     if(!is_net){
+        finishRecord(SurakartaEndReason::RESIGN);
         endGame(endReason2String(SurakartaEndReason::RESIGN), player2str(ReverseColor(game->game_info_->current_player_)));
     }
 }
@@ -375,7 +389,7 @@ void MainWindow::onMoveClicked()
         Move(move, false);
     }
     if(!is_net && game->game_info_->IsEnd()){
-        file.write((endReason2String(game->game_info_->end_reason_) + "#").toUtf8());
+        finishRecord(game->game_info_->end_reason_);
         endGame("", "");
     }
 }

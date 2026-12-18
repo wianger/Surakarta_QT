@@ -19,6 +19,8 @@ class MainWindow;
 }
 QT_END_NAMESPACE
 
+inline constexpr const char* kTeam = "Team_7";  // names the record file: record/client/Team_7.txt
+
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
@@ -39,6 +41,8 @@ public:
     void sendMessage(OPCODE, QString, QString, QString);
     void receiveMessage(NetworkData);
     void Move(SurakartaMove, bool);
+    /// Ends the record file with the end reason's letter and "#", and closes it.
+    void finishRecord(SurakartaEndReason reason);
     void SetNetInfo(QString, QString, QString, QString, QString);
     void SetNet(bool t) { is_net = t; }
     void play();
