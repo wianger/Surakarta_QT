@@ -14,20 +14,13 @@ MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned 
     MAX_NO_CAPTURE_ROUND = round;
     CountDown = countdown;
     ui->setupUi(this);
-    game = new SurakartaGame(ui->centralwidget);
-    game->board_->setGeometry(0, 0, SIZE + 10, SIZE + 10);
-    game->StartGame();
-    agent = new SurakartaAgent(game->GetBoard(), game->GetGameInfo(), game->GetRuleManager());
-    ui->label->setText("Current_Player : " + player2str(game->game_info_->current_player_));
+    newGame();
     connect(timer, &QTimer::timeout, this, &MainWindow::updateCountdown);
     connect(_play, &QTimer::timeout, this, &MainWindow::play);
     connect(_ai, &QTimer::timeout, this, &MainWindow::aiMove);
     ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
     connect(socket->base(), &QTcpSocket::connected, this, &MainWindow::connected_successfully);
     connect(socket, &NetworkSocket::receive, this, &MainWindow::receiveMessage);
-    connect(game->board_.get(), SIGNAL(promt()), this, SLOT(onPromptClicked()));
-    connect(game->board_.get(), SIGNAL(cancle()), this, SLOT(canclePrompt()));
-    connect(game->board_.get(), SIGNAL(move()), this, SLOT(onMoveClicked()));
     file.setFileName("C:\\Surakarta\\Testing\\game.txt");
     if(!is_net)
         timer->start(1000);
@@ -109,60 +102,54 @@ void MainWindow::endGame(QString SurakartaEndReason, QString Winner)
         reply = QMessageBox::question(this, "游戏结束", "是否再来一局", QMessageBox::Yes|QMessageBox::No);
         if (reply == QMessageBox::Yes)
             restartGame();
-        else if(reply == QMessageBox::Cancel || reply == QMessageBox::Abort){
-            sendMessage(OPCODE::LEAVE_OP, "", "", "");
-            disconnect();
-        }
+        else if (is_net)
+            disconnectFromServer();
+        else
+            close();
     }
+}
+
+void MainWindow::newGame()
+{
+    // A fresh board widget, game and agent; the board's signals belong to the new widget.
+    game = new SurakartaGame(ui->centralwidget);
+    game->board_->setGeometry(0, 0, SIZE + 10, SIZE + 10);
+    game->board_->show();
+    game->StartGame();
+    agent = new SurakartaAgent(game->GetBoard(), game->GetGameInfo(), game->GetRuleManager());
+    connect(game->board_.get(), &SurakartaBoard::promt, this, &MainWindow::onPromptClicked);
+    connect(game->board_.get(), &SurakartaBoard::cancle, this, &MainWindow::canclePrompt);
+    connect(game->board_.get(), &SurakartaBoard::move, this, &MainWindow::onMoveClicked);
+    SurakartaBoard::selected_num = 0;
+    updatePlayerInfo();
 }
 
 void MainWindow::restartGame()
 {
+    if (!is_net) {  // locally, the board size and limits may change between games
+        Settings dialog;
+        dialog.Strart(false);
+        if (!dialog.exec())
+            return;
+        BOARDSIZE = dialog.boardsize;
+        CountDown = dialog.countdown;
+        MAX_NO_CAPTURE_ROUND = dialog.round;
+    }
+    const QString player = game->player;  // the colour chosen at login, online
+    delete agent;
     game->board_->setParent(nullptr);
     delete game;
-    if(is_net){
-        login = new Login;
-    }
-    else{
-        settings = new Settings;
-        settings->Strart(false);
-    }
-    if((!is_net && settings->exec()) || (is_net && login->exec())){
-        if(!is_net){
-            BOARDSIZE = settings->boardsize;
-            CountDown = settings->countdown;
-            MAX_NO_CAPTURE_ROUND = settings->round;
-        }
-        else{
-            SetNetInfo(settings->_username, settings->_player, settings->_room, settings->_port, settings->_ip);
-            BOARDSIZE = settings->boardsize;
-            CountDown = settings->countdown;
-            MAX_NO_CAPTURE_ROUND = settings->round;
-        }
-        ui->setupUi(this);
-        game = new SurakartaGame(ui->centralwidget);
-        game->board_->setGeometry(0, 0, SIZE + 10, SIZE + 10);
-        game->StartGame();
-        game->board_->scene->update();
-        agent = new SurakartaAgent(game->GetBoard(), game->GetGameInfo(), game->GetRuleManager());
-        connect(ui->resigne, &QPushButton::clicked, this, &MainWindow::on_resigne_clicked);
-        connect(ui->ai, &QPushButton::clicked, this, &MainWindow::on_ai_clicked);
-        connect(ui->next, &QPushButton::clicked, this, &MainWindow::on_next_clicked);
-        connect(ui->back, &QPushButton::clicked, this, &MainWindow::on_back_clicked);
-        connect(ui->jump, &QPushButton::clicked, this, &MainWindow::on_jump_clicked);
-        connect(game->board_.get(), SIGNAL(promt()), this, SLOT(onPromptClicked()));
-        connect(game->board_.get(), SIGNAL(cancle()), this, SLOT(canclePrompt()));
-        connect(game->board_.get(), SIGNAL(move()), this, SLOT(onMoveClicked()));
-        updatePlayerInfo();
-        SurakartaBoard::selected_num = 0;
-        restTime = CountDown;
-        ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
-        if(is_net)
-            connected_successfully();
-        else
-            timer->start(1000);
-        update();
-    }
+    newGame();  // the window's widgets and their connections stay as they are
+    game->player = player;
+    step = 0;
+    file_open = false;
+    restTime = CountDown;
+    ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
+    if (is_net)
+        connected_successfully();  // READY_OP again: the protocol's way to ask for another game
+    else
+        timer->start(1000);
+    update();
 }
 
 void MainWindow::connectToServer() {

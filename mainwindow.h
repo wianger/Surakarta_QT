@@ -11,7 +11,7 @@
 #include <QFile>
 #include <QStringList>
 #include <limits>
-#include <login.h>
+#include <settings.h>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -29,6 +29,7 @@ public:
     void updatePlayerInfo();
     void endGame(QString, QString);
     void restartGame();
+    void newGame();
     void connected_successfully();
     void connectToServer();
     void disconnectFromServer();
@@ -48,8 +49,6 @@ private:
     QTimer *timer, *_play, *_ai;
     NetworkSocket *socket;
     SurakartaAgent *agent;
-    Login *login;
-    Settings *settings;
     int _port;
     QString _ip = "127.0.0.1", _username, _room;
     bool is_ai = false, is_net = false, file_open = false, is_appear = false, forward = true;
