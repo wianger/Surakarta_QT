@@ -30,6 +30,9 @@ public:
     void endGame(QString, QString);
     void restartGame();
     void newGame();
+    bool loadRecord();
+    SurakartaMove replayMove(qsizetype k) const;
+    void showStep(qsizetype n, bool animate_last);
     void connected_successfully();
     void connectToServer();
     void disconnectFromServer();
@@ -49,11 +52,10 @@ private:
     SurakartaAgent *agent;
     int _port;
     QString _ip = "127.0.0.1", _username, _room;
-    bool is_ai = false, is_net = false, file_open = false, is_appear = false, forward = true;
+    bool is_ai = false, is_net = false, file_open = false, is_appear = false;
     QFile file;
-    qsizetype step = 0, jump_step = std::numeric_limits<qsizetype>::max();
-    QString record;
-    QStringList move;
+    QStringList replay_;  // the record's moves ("A1-B2") while replaying
+    qsizetype step = 0;   // moves of replay_ shown on the board
 
 
 private slots:

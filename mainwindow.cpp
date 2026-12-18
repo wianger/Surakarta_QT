@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
+#include <algorithm>
 
 MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned int round, QWidget *parent)
     : QMainWindow(parent)
@@ -92,7 +93,6 @@ void MainWindow::endGame(QString SurakartaEndReason, QString Winner)
                  + "净胜子数： " + QString::number(game->rule_manager_->winnum) + "\n";
     timer->stop();
     file.close();
-    move.clear();
     QMessageBox::StandardButton result = QMessageBox::information(this, "游戏结束", endMessage);
     if (result == QMessageBox::Ok)
     {
@@ -140,6 +140,7 @@ void MainWindow::restartGame()
     newGame();  // the window's widgets and their connections stay as they are
     game->player = player;
     step = 0;
+    replay_.clear();
     file_open = false;
     restTime = CountDown;
     ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
@@ -251,17 +252,10 @@ void MainWindow::canclePrompt()
 
 void MainWindow::play()
 {
-    if(forward && step < jump_step){
+    if (replay_.isEmpty() || step < replay_.size())
         on_next_clicked();
-    }
-    else if(!forward && step > jump_step){
-        on_back_clicked();
-    }
-    else{
-        jump_step = std::numeric_limits<qsizetype>::max();
-        forward = true;
-        _play->stop();
-    }
+    else
+        on_reappear_clicked();  // the end of the record: pause
 }
 
 void MainWindow::on_ai_clicked()
@@ -303,66 +297,75 @@ void MainWindow::on_reappear_clicked()
     }
 }
 
+bool MainWindow::loadRecord()
+{
+    QFile record(file.fileName());
+    if (!record.open(QIODevice::ReadOnly)) {
+        QMessageBox::information(this, "回放", "打不开行棋记录：" + record.fileName());
+        return false;
+    }
+    replay_.clear();
+    for (const QString& token : QString::fromUtf8(record.readAll()).split(' ', Qt::SkipEmptyParts))
+        if (token.contains('-'))  // "A1-B2"; the closing "S#" is not a move
+            replay_.append(token);
+    if (replay_.isEmpty()) {
+        QMessageBox::information(this, "回放", "行棋记录里没有走子");
+        return false;
+    }
+    return true;
+}
+
+SurakartaMove MainWindow::replayMove(qsizetype k) const
+{
+    const QStringList ends = replay_[k].split('-');
+    return SurakartaMove(StringToPosition(ends[0]), StringToPosition(ends[1]),
+                         k % 2 ? SurakartaPlayer::WHITE : SurakartaPlayer::BLACK);
+}
+
+void MainWindow::showStep(qsizetype n, bool animate_last)
+{
+    // Set the board up again and play the first n moves: always right, even across captures.
+    const QString player = game->player;
+    delete agent;
+    game->board_->setParent(nullptr);
+    delete game;
+    newGame();
+    game->player = player;
+    timer->stop();
+    for (qsizetype k = 0; k < n; k++) {
+        game->Move(replayMove(k), true);
+        if (!(animate_last && k == n - 1))
+            game->FinishAnimation();
+    }
+    step = n;
+    updatePlayerInfo();
+}
+
 void MainWindow::on_next_clicked()
 {
-    if(step < move.size() - 1 || step == 0){
-        if(!file_open){
-            file.open(QIODevice::ReadOnly);
-            record = file.readAll();
-            move = record.split(" ");
-            file_open = true;
-        }
-        const QStringList ends = move[step].split('-');  // "A1-B2"
-        SurakartaPlayer player;
-        SurakartaPosition from = StringToPosition(ends[0]);
-        SurakartaPosition to = StringToPosition(ends[1]);
-        if(step % 2)
-            player = SurakartaPlayer::WHITE;
-        else
-            player = SurakartaPlayer::BLACK;
-        SurakartaMove m = SurakartaMove(from, to, player);
-        Move(m, true);
-        timer->stop();
-        step++;
+    if (replay_.isEmpty()) {  // the first step of a replay starts from the opening position
+        if (loadRecord())
+            showStep(1, true);
+        return;
     }
-    else{
-        step = 0;
-        endGame("", "");
-        file_open = false;
-    }
+    if (step >= replay_.size())
+        return;
+    game->Move(replayMove(step), true);
+    step++;
+    updatePlayerInfo();
 }
 
 void MainWindow::on_back_clicked()
 {
-    step--;
-    const QStringList ends = move[step].split('-');  // "A1-B2", undone from B2 back to A1
-    SurakartaPlayer player;
-    SurakartaPosition to = StringToPosition(ends[0]);
-    SurakartaPosition from = StringToPosition(ends[1]);
-    if(step % 2)
-        player = SurakartaPlayer::WHITE;
-    else
-        player = SurakartaPlayer::BLACK;
-    game->game_info_->current_player_ = player;
-    SurakartaMove m = SurakartaMove(from, to, player);
-    SurakartaIllegalMoveReason reason = game->rule_manager_->JudgeMove(m);
-    std::swap((*game->board_)[m.to.x][m.to.y], (*game->board_)[m.from.x][m.from.y]);
-    (*game->board_)[m.to.x][m.to.y]->SetPosition(m.to);
-    (*game->board_)[m.from.x][m.from.y]->SetPosition(m.from);
-    if(reason == SurakartaIllegalMoveReason::ILLIGAL_NON_CAPTURE_MOVE){
-        (*game->board_)[m.from.x][m.from.y]->SetColor(ReverseColor(player));
-    }
-    game->board_->scene->update();
+    if (!replay_.isEmpty() && step > 0)
+        showStep(step - 1, false);
 }
 
 void MainWindow::on_jump_clicked()
 {
-    jump_step = ui->lineEdit->text().toInt();
-    if(jump_step - 1 >= step)
-        forward = true;
-    else
-        forward = false;
-    _play->start(1000);
+    if (replay_.isEmpty() && !loadRecord())
+        return;
+    showStep(std::clamp<qsizetype>(ui->lineEdit->text().toLongLong(), 0, replay_.size()), false);
 }
 
 void MainWindow::onMoveClicked()
