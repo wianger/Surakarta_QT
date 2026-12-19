@@ -9,7 +9,7 @@
 
 /// The AI: alpha-beta search over a copy of the board, deepening until the time budget runs
 /// out, with quiescence search on captures, a transposition table, and an evaluation of
-/// material (plus mobility up to 6 x 6). Not thread-safe: one search at a time per agent.
+/// material plus mobility (up to 6 x 6) or possible captures (larger boards). Not thread-safe: one search at a time per agent.
 class SurakartaAgent {
    public:
     explicit SurakartaAgent(std::chrono::milliseconds time_budget = std::chrono::milliseconds(200));

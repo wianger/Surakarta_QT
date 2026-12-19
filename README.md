@@ -50,7 +50,7 @@ Windows 上把 `-DCMAKE_PREFIX_PATH` 指向 MSVC 版的 Qt，构建后可用 Qt 
 | 服务端 `server_lib` | `surakartaserver.*`、`server_main.cpp` | 一个房间的裁判 |
 | 命令行客户端 | `client_main.cpp` | 课程自动测试用的客户端：联机会话加 AI |
 
-AI 是迭代加深的 alpha-beta 搜索，带静态搜索（只看吃子）和置换表，估值为子数，6 路及以下再加机动性。
+AI 是迭代加深的 alpha-beta 搜索，带静态搜索（只看吃子）和置换表，估值为子数，6 路及以下再加机动性，更大的棋盘再加双方可吃子的数目。
 
 ## 测试与检查
 

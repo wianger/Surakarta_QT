@@ -9,6 +9,7 @@ constexpr int kInf = 1'000'000'000;
 constexpr int kWin = 1'000'000;                // a won position, less the plies needed to reach it
 constexpr int kPiece = 100;                    // one piece of material
 constexpr int kMobility = 2;                   // one legal move
+constexpr int kThreat = 10;                    // one capture that could be made (above 6 x 6)
 constexpr unsigned int kMobilityMaxBoard = 6;  // measured: mobility helps on 6x6, loses depth on 10x10
 constexpr std::size_t kTableSize = 1 << 20;
 
@@ -113,8 +114,13 @@ std::vector<SurakartaAgent::Step> SurakartaAgent::Moves(const Cells& cells, Piec
 }
 
 int SurakartaAgent::Evaluate(const Cells& cells, PieceColor color) const {
-    if (n_ > kMobilityMaxBoard)  // generating both sides' moves at every leaf costs more depth than it gains
-        return kPiece * Material(cells, color);
+    if (n_ > kMobilityMaxBoard) {
+        // Generating both sides' moves at every leaf costs more depth than it gains here, but their
+        // captures alone are cheap, and without them nothing leads towards a capture: on 10 x 10
+        // the no-capture limit could end a game before the first capture.
+        const int threats = static_cast<int>(Moves(cells, color, true).size()) - static_cast<int>(Moves(cells, Opponent(color), true).size());
+        return kPiece * Material(cells, color) + kThreat * threats;
+    }
     const int mobility = static_cast<int>(Moves(cells, color).size()) - static_cast<int>(Moves(cells, Opponent(color)).size());
     return kPiece * Material(cells, color) + kMobility * mobility;
 }
