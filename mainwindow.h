@@ -21,6 +21,10 @@ class MainWindow;
 }
 QT_END_NAMESPACE
 
+// Thinking time per AI move: online well inside the server's 3 s, locally quick enough to watch.
+inline constexpr int kOnlineThinkMs = 1000;
+inline constexpr int kLocalThinkMs = 500;
+
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
@@ -51,7 +55,7 @@ public:
     void finishRecord(SurakartaEndReason reason);
     void SetNetInfo(QString, QString, QString, QString, QString);
     /// Online the server keeps time: no local countdown until READY_OP.
-    void SetNet(bool t) { is_net = t; if (t) timer->stop(); }
+    void SetNet(bool t) { is_net = t; think_ms_ = t ? kOnlineThinkMs : kLocalThinkMs; if (t) timer->stop(); }
     void play();
 
 private:
@@ -61,7 +65,10 @@ private:
     unsigned int board_size_, countdown_, max_no_capture_round_;  // this window's games
     QTimer *timer, *_play, *_ai;
     NetworkSocket *socket;
-    SurakartaAgent *agent;
+    std::shared_ptr<SurakartaAgent> agent_ = std::make_shared<SurakartaAgent>();  // shared with its search thread
+    bool thinking_ = false;  // a search is running
+    int think_ms_ = kLocalThinkMs;
+    quint64 game_id_ = 0;    // changes with every new game, so a late search result is dropped
     int _port;
     QString _ip = "127.0.0.1", _username, _room;
     bool is_ai = false, is_net = false, file_open = false, is_appear = false;

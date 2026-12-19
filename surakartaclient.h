@@ -34,7 +34,7 @@ private:
     NetworkSocket* socket_;
     SurakartaPlayer side_ = SurakartaPlayer::NONE;
     std::optional<SurakartaState> state_;
-    SurakartaAgent agent_;
+    SurakartaAgent agent_{std::chrono::milliseconds(90)};  // the course's tests: at most 0.1 s a move
     GameRecord record_{"client"};
     NetworkLog log_{"client"};
     bool done_ = false;

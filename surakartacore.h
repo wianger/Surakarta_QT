@@ -120,6 +120,7 @@ public:
     explicit SurakartaState(unsigned int size = 6, unsigned int max_no_capture_round = 40);
 
     unsigned int Size() const { return size_; }
+    unsigned int MaxNoCaptureRound() const { return max_no_capture_round_; }
     bool IsInside(SurakartaPosition p) const { return p.x < size_ && p.y < size_; }
     PieceColor At(SurakartaPosition p) const { return cells_[p.x * size_ + p.y]; }
     unsigned int Count(PieceColor color) const;

@@ -2,6 +2,8 @@
 #include "ui_mainwindow.h"
 #include <algorithm>
 #include <QClipboard>
+#include <QFutureWatcher>
+#include <QtConcurrent/QtConcurrentRun>
 #include <QFileInfo>
 #include <QGuiApplication>
 
@@ -55,10 +57,25 @@ void MainWindow::SetNetInfo(QString username, QString player, QString room, QStr
 
 void MainWindow::aiMove()
 {
-    auto move = agent->CalculateMove(game->State());
-    Move(move);
-    if(!is_net && game->Info().IsEnd())
-        gameOver(game->Info().end_reason_, game->Info().winner_);
+    // Online only in our own turn; the search runs on a worker thread with a copy of the game.
+    if (thinking_ || game->IsEnd() || (is_net && player2str(game->Info().current_player_) != game->player))
+        return;
+    thinking_ = true;
+    agent_->time_budget_ = std::chrono::milliseconds(think_ms_);
+    const SurakartaState state = game->State();
+    const quint64 id = game_id_;
+    auto *watcher = new QFutureWatcher<SurakartaMove>(this);
+    connect(watcher, &QFutureWatcher<SurakartaMove>::finished, this, [this, watcher, id, state] {
+        watcher->deleteLater();
+        thinking_ = false;
+        // Meanwhile the game may have moved on (a new game, a replay, a move by hand): then drop it.
+        if (id != game_id_ || game->IsEnd() || game->Info().num_round_ != state.Info().num_round_)
+            return;
+        Move(watcher->result());
+        if (!is_net && game->IsEnd())
+            gameOver(game->Info().end_reason_, game->Info().winner_);
+    });
+    watcher->setFuture(QtConcurrent::run([agent = agent_, state] { return agent->CalculateMove(state); }));
 }
 
 int MainWindow::netPieces() const
@@ -135,12 +152,12 @@ void MainWindow::endGame()
 
 void MainWindow::newGame()
 {
-    // A fresh board widget, game and agent; the board's signals belong to the new widget.
+    // A fresh board widget and game; the board's signals belong to the new widget.
     game = new SurakartaGame(ui->centralwidget, board_size_, max_no_capture_round_);
     game->board_->setGeometry(0, 0, kSceneSize + 10, kSceneSize + 10);
     game->board_->show();
     game->StartGame();
-    agent = new SurakartaAgent;
+    game_id_++;
     connect(game->board_.get(), &SurakartaBoard::promt, this, &MainWindow::onPromptClicked);
     connect(game->board_.get(), &SurakartaBoard::cancle, this, &MainWindow::canclePrompt);
     connect(game->board_.get(), &SurakartaBoard::move, this, &MainWindow::onMoveClicked);
@@ -158,7 +175,6 @@ void MainWindow::restartGame()
         max_no_capture_round_ = dialog.round;
     }
     const QString player = game->player;  // the colour chosen at login, online
-    delete agent;
     game->board_->setParent(nullptr);
     delete game;
     newGame();  // the window's widgets and their connections stay as they are
@@ -204,10 +220,8 @@ void MainWindow::receiveMessage(NetworkData data) {
         game->player = data.data2;  // our colour, as the server decided
         if(game->player == "BLACK"){
             timer->start(1000);
-            if(is_ai){
-                auto move = agent->CalculateMove(game->State());
-                Move(move);
-            }
+            if(is_ai)
+                aiMove();
         }
     }
     else if(data.op == OPCODE::MOVE_OP){
@@ -215,10 +229,8 @@ void MainWindow::receiveMessage(NetworkData data) {
         SurakartaPosition to = StringToPosition(data.data2);
         SurakartaMove move = SurakartaMove(from, to, game->Info().current_player_);
         Move(move, false);
-        if (is_ai && data.data3 != "998244353" && !game->IsEnd()) {  // 998244353: END_OP follows
-            auto move = agent->CalculateMove(game->State());
-            Move(move);
-        }
+        if (is_ai && data.data3 != "998244353")  // 998244353: END_OP follows
+            aiMove();
     }
     else if(data.op == OPCODE::END_OP)  // the server's verdict, as numbers
         gameOver(static_cast<SurakartaEndReason>(data.data2.toInt()), static_cast<SurakartaPlayer>(data.data3.toInt()));
@@ -250,7 +262,6 @@ MainWindow::~MainWindow() {
     // The board widget is owned by the game (shared_ptr) but is also a child of the central
     // widget, which Qt deletes after this body: take it out first so it is deleted once.
     game->board_->setParent(nullptr);
-    delete agent;
     delete game;
     delete ui;
     // timer and socket are children of the window
@@ -289,9 +300,10 @@ void MainWindow::on_ai_clicked()
     else{
         is_ai = true;
         ui->ai->setText("取消托管");
-        if(!is_net){
+        if(!is_net)
             _ai->start(1000);
-        }
+        else
+            aiMove();  // turned on in our own turn: play it now
     }
 }
 
@@ -348,7 +360,6 @@ void MainWindow::showStep(qsizetype n, bool animate_last)
 {
     // Set the board up again and play the first n moves: always right, even across captures.
     const QString player = game->player;
-    delete agent;
     game->board_->setParent(nullptr);
     delete game;
     newGame();
