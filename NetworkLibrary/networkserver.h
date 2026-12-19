@@ -14,6 +14,7 @@ class NetworkServer : public QTcpServer {
    signals:
     void receive(QTcpSocket* client, NetworkData data);
     void parseError(const InvalidMessage&);
+    void join(QTcpSocket*);
     void leave(QTcpSocket*);
 
    private:

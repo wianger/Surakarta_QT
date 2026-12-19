@@ -34,4 +34,5 @@ void NetworkServer::newconnection() {
     clients.append(client);
     connect(client, &QIODevice::readyRead, this, [this, client] { receiveData(client); });
     connect(client, &QAbstractSocket::disconnected, this, [this, client] { removeClient(client); });
+    emit join(client);
 }

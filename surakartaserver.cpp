@@ -23,14 +23,9 @@ SurakartaServer::SurakartaServer(Options options, QObject* parent)
     connect(&timer_, &QTimer::timeout, this, &SurakartaServer::Timeout);
     connect(server_, &NetworkServer::receive, this, &SurakartaServer::Receive);
     connect(server_, &NetworkServer::leave, this, &SurakartaServer::Leave);
-    connect(server_, &QTcpServer::newConnection, this, [this] {
-        // NetworkServer takes the pending connection itself; the new client is its last child socket.
-        const QList<QTcpSocket*> sockets = server_->findChildren<QTcpSocket*>();
-        for (QTcpSocket* socket : sockets)
-            if (!Find(socket) && socket->state() == QAbstractSocket::ConnectedState) {
-                log_.Note("connected " + Peer(socket) + ":" + QString::number(socket->peerPort()));
-                players_.append({socket, "", "", "", false});
-            }
+    connect(server_, &NetworkServer::join, this, [this](QTcpSocket* socket) {
+        log_.Note("connected " + Peer(socket) + ":" + QString::number(socket->peerPort()));
+        players_.append({socket, "", "", "", false});
     });
     connect(server_, &NetworkServer::parseError, this, [this](const InvalidMessage& message) {
         log_.Note("unreadable message: " + QString::fromUtf8(message.messageReceived()));
