@@ -12,6 +12,10 @@ constexpr int kMobility = 2;                   // one legal move
 constexpr int kThreat = 10;                    // one capture that could be made (above 6 x 6)
 constexpr unsigned int kMobilityMaxBoard = 6;  // measured: mobility helps on 6x6, loses depth on 10x10
 constexpr std::size_t kTableSize = 1 << 20;
+constexpr int kMaxPly = 128;
+constexpr int kNullReduction = 2;      // a null move is searched this much shallower than a move
+constexpr std::size_t kFullMoves = 3;  // moves searched to full depth before reductions start
+constexpr int kPlainMoves = 4;         // per depth left, plain quiet moves tried near the leaves
 
 // The seed of the AI's choice among equal moves: CUSTOM_SEED when set (the course's way to replay
 // a game), otherwise random.
@@ -76,6 +80,7 @@ void SurakartaAgent::Prepare(unsigned int n) {
         z = random();
     quiet_keys_.clear();
     table_.assign(kTableSize, Entry{});
+    history_.assign(std::size_t{2} * n * n * n * n, 0);
 }
 
 std::vector<SurakartaAgent::Step> SurakartaAgent::Moves(const Cells& cells, PieceColor color, bool captures_only) const {
@@ -88,29 +93,34 @@ std::vector<SurakartaAgent::Step> SurakartaAgent::Moves(const Cells& cells, Piec
             for (const unsigned int to : neighbours_[from])
                 if (cells[to] == PieceColor::NONE)
                     moves.push_back({from, to, false});
-        const std::size_t first_capture = moves.size();
-        for (const auto& [l, start] : on_[from]) {  // captures along each loop through `from`, both ways
-            const std::vector<unsigned int>& loop = loops_[l];
-            const unsigned int len = loop.size();
-            for (const unsigned int step : {1u, len - 1}) {
-                bool arc = false;
-                for (unsigned int i = start, moved = 0; moved < len; moved++) {
-                    if (step == 1 ? i % n == n - 1 : i % n == 0)  // leaving a line's end: an arc
-                        arc = true;
-                    i = (i + step) % len;
-                    const unsigned int to = loop[i];
-                    if (to == from || cells[to] == PieceColor::NONE)
-                        continue;
-                    const bool fresh = std::none_of(moves.begin() + first_capture, moves.end(),
-                                                    [to](const Step& s) { return s.to == to; });
-                    if (arc && cells[to] != color && fresh)
-                        moves.push_back({from, to, true});
-                    break;
-                }
+        Captures(cells, from, color, moves);
+    }
+    return moves;
+}
+
+void SurakartaAgent::Captures(const Cells& cells, unsigned int from, PieceColor color, std::vector<Step>& moves) const {
+    const unsigned int n = n_;
+    const std::size_t first_capture = moves.size();
+    for (const auto& [l, start] : on_[from]) {  // along each loop through `from`, both ways
+        const std::vector<unsigned int>& loop = loops_[l];
+        const unsigned int len = loop.size();
+        for (const unsigned int step : {1u, len - 1}) {
+            bool arc = false;
+            for (unsigned int i = start, moved = 0; moved < len; moved++) {
+                if (step == 1 ? i % n == n - 1 : i % n == 0)  // leaving a line's end: an arc
+                    arc = true;
+                i = (i + step) % len;
+                const unsigned int to = loop[i];
+                if (to == from || cells[to] == PieceColor::NONE)
+                    continue;
+                const bool fresh = std::none_of(moves.begin() + first_capture, moves.end(),
+                                                [to](const Step& s) { return s.to == to; });
+                if (arc && cells[to] != color && fresh)
+                    moves.push_back({from, to, true});
+                break;
             }
         }
     }
-    return moves;
 }
 
 int SurakartaAgent::Evaluate(const Cells& cells, PieceColor color) const {
@@ -177,7 +187,62 @@ int SurakartaAgent::Child(Cells& cells, std::uint64_t key, const Step& m, PieceC
     return -Search(cells, child, Opponent(color), depth - 1, ply + 1, m.capture ? 1 : quiet + 1, -beta, -alpha);
 }
 
-int SurakartaAgent::Search(Cells& cells, std::uint64_t key, PieceColor color, int depth, int ply, unsigned int quiet, int alpha, int beta) {
+void SurakartaAgent::Classify(Cells& cells, std::vector<Step>& moves, PieceColor color) const {
+    std::vector<Step> threats = Moves(cells, Opponent(color), true);
+    std::vector<Step> after;
+    for (Step& m : moves) {
+        if (m.capture)
+            continue;
+        m.relevant = std::any_of(threats.begin(), threats.end(), [&](const Step& t) { return t.to == m.from; });
+        if (!m.relevant) {
+            cells[m.to] = color;
+            cells[m.from] = PieceColor::NONE;
+            after.clear();
+            Captures(cells, m.to, color, after);
+            cells[m.from] = color;
+            cells[m.to] = PieceColor::NONE;
+            m.relevant = !after.empty();
+        }
+    }
+}
+
+void SurakartaAgent::Order(std::vector<Step>& moves, PieceColor color, int ply, const Step* first) const {
+    const std::size_t nn = std::size_t{n_} * n_, side = (color == PieceColor::BLACK) * nn * nn;
+    const auto& killers = killers_[std::min(ply, kMaxPly - 1)];
+    auto rank = [&](const Step& s) -> long long {
+        if (first && s.from == first->from && s.to == first->to)
+            return 1LL << 40;
+        if (s.capture)
+            return 1LL << 39;
+        if (s.relevant)
+            return (1LL << 38) + history_[side + s.from * nn + s.to];
+        for (int k = 0; k < 2; k++)
+            if (s.from == killers[k].from && s.to == killers[k].to)
+                return (1LL << 37) - k;
+        return history_[side + s.from * nn + s.to];
+    };
+    std::vector<std::pair<long long, Step>> ranked;
+    ranked.reserve(moves.size());
+    for (const Step& s : moves)
+        ranked.emplace_back(rank(s), s);
+    std::stable_sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    for (std::size_t i = 0; i < moves.size(); i++)
+        moves[i] = ranked[i].second;
+}
+
+void SurakartaAgent::Reward(const Step& m, PieceColor color, int ply, int depth) {
+    if (m.capture)
+        return;  // captures come first anyway
+    auto& killers = killers_[std::min(ply, kMaxPly - 1)];
+    if (killers[0].from != m.from || killers[0].to != m.to) {
+        killers[1] = killers[0];
+        killers[0] = m;
+    }
+    const std::size_t nn = std::size_t{n_} * n_;
+    history_[(color == PieceColor::BLACK) * nn * nn + m.from * nn + m.to] += depth * depth;
+}
+
+int SurakartaAgent::Search(Cells& cells, std::uint64_t key, PieceColor color, int depth, int ply, unsigned int quiet, int alpha, int beta, bool null_ok) {
     CheckTime();
     if (std::count(cells.begin(), cells.end(), color) == 0)  // the last move took our last piece
         return -kWin + ply;
@@ -187,6 +252,7 @@ int SurakartaAgent::Search(Cells& cells, std::uint64_t key, PieceColor color, in
     const std::uint64_t slot_key = key ^ quiet_keys_[std::min<std::size_t>(quiet, quiet_keys_.size() - 1)];
     Entry& slot = table_[slot_key % kTableSize];
     const bool hit = slot.key == slot_key;
+    const Step table_move = slot.best;  // copied: the searches below may reuse the slot
     if (hit && slot.depth >= depth) {
         if (slot.bound == Entry::EXACT || (slot.bound == Entry::LOWER && slot.score >= beta) ||
             (slot.bound == Entry::UPPER && slot.score <= alpha))
@@ -196,23 +262,51 @@ int SurakartaAgent::Search(Cells& cells, std::uint64_t key, PieceColor color, in
     std::vector<Step> moves = Moves(cells, color);
     if (moves.empty())  // no legal move: the next move would be illegal and lose
         return -kWin + ply;
-    // Previous best move first, then captures.
-    std::stable_partition(moves.begin(), moves.end(), [](const Step& s) { return s.capture; });
-    if (hit) {
-        auto it = std::find_if(moves.begin(), moves.end(),
-                               [&](const Step& s) { return s.from == slot.best.from && s.to == slot.best.to; });
-        if (it != moves.end())
-            std::rotate(moves.begin(), it, it + 1);
+    const bool pv = beta - alpha > 1;
+
+    // Null move: if passing still leaves us at or above beta, searched shallower, a real move
+    // would too (Surakarta has no position where moving hurts). Not twice in a row, not near
+    // the end of the game, and not when the no-capture limit is close (passing changes it).
+    if (null_ok && !pv && depth > kNullReduction && beta < kWin - kMaxPly && beta > -kWin + kMaxPly &&
+        quiet + depth < max_quiet_ && Evaluate(cells, color) >= beta) {
+        const int score = -Search(cells, key ^ zobrist_.back(), Opponent(color), depth - 1 - kNullReduction, ply + 1, quiet,
+                                  -beta, -beta + 1, false);
+        if (score >= beta)
+            return score;
     }
 
+    if (n_ > kMobilityMaxBoard)  // measured: on 6 x 6 full width is better, and deep enough
+        Classify(cells, moves, color);
+    Order(moves, color, ply, hit ? &table_move : nullptr);
     const int original_alpha = alpha;
     int best = -kInf;
     Step best_move = moves.front();
-    for (const Step& m : moves) {
+    int plain = 0;  // quiet moves tried that are not relevant
+    for (std::size_t i = 0; i < moves.size(); i++) {
+        const Step& m = moves[i];
+        if (!m.capture && !m.relevant && i > 0) {
+            // Near the leaves, outside the principal variation, only the best few by history.
+            if (!pv && depth <= 2 && n_ > kMobilityMaxBoard && plain >= kPlainMoves * depth)
+                continue;
+            plain++;
+        }
         const PieceColor taken = cells[m.to];
         cells[m.to] = color;
         cells[m.from] = PieceColor::NONE;
-        const int score = Child(cells, key, m, color, depth, ply, quiet, alpha, beta);
+        int score;
+        if (i == 0) {
+            score = Child(cells, key, m, color, depth, ply, quiet, alpha, beta);
+        } else {
+            // Late quiet moves: shallower first; any move after the first: a null window first.
+            int reduction = 0;
+            if (depth >= 3 && i >= kFullMoves && !m.capture && !m.relevant)
+                reduction = i >= 3 * kFullMoves && depth >= 5 ? 2 : 1;
+            score = Child(cells, key, m, color, depth - reduction, ply, quiet, alpha, alpha + 1);
+            if (score > alpha && reduction > 0)
+                score = Child(cells, key, m, color, depth, ply, quiet, alpha, alpha + 1);
+            if (score > alpha && score < beta)
+                score = Child(cells, key, m, color, depth, ply, quiet, alpha, beta);
+        }
         cells[m.from] = color;
         cells[m.to] = taken;
         if (score > best) {
@@ -220,13 +314,16 @@ int SurakartaAgent::Search(Cells& cells, std::uint64_t key, PieceColor color, in
             best_move = m;
         }
         alpha = std::max(alpha, score);
-        if (alpha >= beta)
+        if (alpha >= beta) {
+            Reward(m, color, ply, depth);
             break;
+        }
     }
-    slot = {slot_key, best, depth,
-            best <= original_alpha ? Entry::UPPER : best >= beta ? Entry::LOWER
-                                                                 : Entry::EXACT,
-            best_move};
+    Entry& store = table_[slot_key % kTableSize];
+    store = {slot_key, best, depth,
+             best <= original_alpha ? Entry::UPPER : best >= beta ? Entry::LOWER
+                                                                  : Entry::EXACT,
+             best_move};
     return best;
 }
 
@@ -252,7 +349,13 @@ SurakartaMove SurakartaAgent::CalculateMove(const SurakartaState& state) {
     if (moves.empty())  // nothing legal: any move loses the same way
         return SurakartaMove({0, 0}, {0, 0}, me);
     std::shuffle(moves.begin(), moves.end(), random_);  // random among equals
+    if (n > kMobilityMaxBoard)
+        Classify(cells, moves, me);
+    std::stable_partition(moves.begin(), moves.end(), [](const Step& s) { return s.capture || s.relevant; });
 
+    killers_.assign(kMaxPly, {Step{0, 0, false}, Step{0, 0, false}});
+    for (int& h : history_)  // the last move's experience, worth less now
+        h /= 8;
     const std::uint64_t key = Key(cells, me);
     const unsigned int quiet = state.Info().num_round_ - state.Info().last_captured_round_;
     Step choice = moves.front();
@@ -265,11 +368,19 @@ SurakartaMove SurakartaAgent::CalculateMove(const SurakartaState& state) {
                         std::find_if(moves.begin(), moves.end(),
                                      [&](const Step& s) { return s.from == choice.from && s.to == choice.to; }),
                         moves.end());
-            for (const Step& m : moves) {
+            for (std::size_t i = 0; i < moves.size(); i++) {
+                const Step& m = moves[i];
                 const PieceColor taken = cells[m.to];
                 cells[m.to] = me;
                 cells[m.from] = PieceColor::NONE;
-                const int score = Child(cells, key, m, me, depth, 0, quiet, alpha, kInf);
+                // The first in full; the others need only show they are no better, unless they are.
+                // Plain quiet moves one move shallower first.
+                const int reduction = depth >= 2 && i >= kFullMoves && !m.capture && !m.relevant ? 1 : 0;
+                int score = i == 0 ? -kInf : Child(cells, key, m, me, depth - reduction, 0, quiet, alpha, alpha + 1);
+                if (score > alpha && reduction > 0)
+                    score = Child(cells, key, m, me, depth, 0, quiet, alpha, alpha + 1);
+                if (i == 0 || score > alpha)
+                    score = Child(cells, key, m, me, depth, 0, quiet, alpha, kInf);
                 cells[m.from] = me;
                 cells[m.to] = taken;
                 if (score > best) {
