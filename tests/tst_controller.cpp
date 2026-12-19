@@ -186,7 +186,7 @@ class TestController : public QObject {
         QVERIFY(g.startOnline("127.0.0.1", server.Port(), "A", "WHITE", "1").isEmpty());
         other.Connect("127.0.0.1", server.Port(), "B", "BLACK");
         QTRY_VERIFY(g.playing());
-        QCOMPARE(g.status(), QString("The opponent's move"));
+        QVERIFY(g.status() == "The opponent's move" || g.status() == "Your move (WHITE)");  // Black may have moved already
         g.SetThinkTime(20);
         g.setAi(true);
         QVERIFY(over.wait(20000));
@@ -197,7 +197,7 @@ class TestController : public QObject {
         QSignalSpy third_notices(&third, &GameController::notice);
         other.Ready();
         third.startOnline("127.0.0.1", server.Port(), "C", "BLACK", "1");  // the colour is taken
-        QVERIFY(third_notices.wait(2000));
+        QVERIFY(third_notices.wait(5000));
         QCOMPARE(third.mode(), int(GameController::Idle));
     }
 

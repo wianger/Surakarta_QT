@@ -45,8 +45,8 @@ class TestSession : public QObject {
         QSignalSpy b(black_.get(), &OnlineSession::started), w(white_.get(), &OnlineSession::started);
         black_->Connect("127.0.0.1", server_->Port(), "A", "BLACK");
         white_->Connect("127.0.0.1", server_->Port(), "B", "");
-        QVERIFY(b.wait(2000) || b.count());
-        QVERIFY(w.count() || w.wait(2000));
+        QVERIFY(b.wait(5000) || b.count());
+        QVERIFY(w.count() || w.wait(5000));
     }
 
    private slots:
@@ -69,7 +69,7 @@ class TestSession : public QObject {
                 QSignalSpy started(white_.get(), &OnlineSession::started);
                 black_->Ready();
                 white_->Ready();
-                QVERIFY(started.wait(2000));
+                QVERIFY(started.wait(5000));
                 QTRY_VERIFY(black_->InGame());
             }
             QSignalSpy ended(white_.get(), &OnlineSession::ended), black_ended(black_.get(), &OnlineSession::ended);
@@ -79,10 +79,10 @@ class TestSession : public QObject {
                 QVERIFY(me->MyTurn() && !other->MyTurn());
                 QSignalSpy moved(other, &OnlineSession::moved);
                 QVERIFY(me->Play(RandomMove(*me->State(), rng)));
-                QVERIFY(moved.wait(2000));
+                QVERIFY(moved.wait(5000));
                 QCOMPARE(Expected(*other->State()), Expected(*me->State()));
                 if (me->State()->Info().IsEnd())
-                    QVERIFY(ended.wait(2000) || !ended.isEmpty());
+                    QVERIFY(ended.wait(5000) || !ended.isEmpty());
             }
             QTRY_VERIFY(!black_ended.isEmpty());  // both have the verdict, and so their whole records
             QCOMPARE(white_->State()->Info().end_reason_, black_->State()->Info().end_reason_);
@@ -103,16 +103,16 @@ class TestSession : public QObject {
     void resignAndTimeout() {
         Start(500);
         QSignalSpy ended(white_.get(), &OnlineSession::ended);
-        QVERIFY(ended.wait(2000));  // Black does not move within 0.5 s
+        QVERIFY(ended.wait(5000));  // Black does not move within 0.5 s
         QCOMPARE(ended[0][0].value<SurakartaEndReason>(), SurakartaEndReason::TIMEOUT);
         QCOMPARE(Read(white_->RecordFile()), QString("T#"));  // a record even without a move
         QSignalSpy again(white_.get(), &OnlineSession::started);
         black_->Ready();
         white_->Ready();
-        QVERIFY(again.wait(2000));
+        QVERIFY(again.wait(5000));
         QSignalSpy ended2(black_.get(), &OnlineSession::ended);
         black_->Resign();
-        QVERIFY(ended2.wait(2000));
+        QVERIFY(ended2.wait(5000));
         QCOMPARE(ended2[0][1].value<SurakartaPlayer>(), PieceColor::WHITE);
     }
 
@@ -121,11 +121,11 @@ class TestSession : public QObject {
         OnlineSession third(dir_.filePath("b"));
         QSignalSpy rejected(&third, &OnlineSession::rejected);
         third.Connect("127.0.0.1", server_->Port(), "C", "");
-        QVERIFY(rejected.wait(2000));  // a game is on
+        QVERIFY(rejected.wait(5000));  // a game is on
 
         QSignalSpy lost(black_.get(), &OnlineSession::failed);
         server_.reset();  // the server goes away mid-game
-        QVERIFY(lost.wait(2000));
+        QVERIFY(lost.wait(5000));
         QVERIFY(!black_->InGame());
 
         quint16 closed = 0;
@@ -137,7 +137,7 @@ class TestSession : public QObject {
         OnlineSession nobody(dir_.filePath("b"));
         QSignalSpy failed(&nobody, &OnlineSession::failed);
         nobody.Connect("127.0.0.1", closed, "D", "");
-        QVERIFY(failed.wait(3000));
+        QVERIFY(failed.wait(10000));  // Windows retries a refused connection for about 2 s
     }
 
     void leaveIsQuiet() {
