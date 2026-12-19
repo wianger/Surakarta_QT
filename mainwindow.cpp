@@ -39,7 +39,7 @@ void MainWindow::Move(SurakartaMove move, bool mine) {
     updatePlayerInfo();
 }
 
-void MainWindow::SetNetInfo(QString username, QString player, QString room, QString port, QString ip) {
+void MainWindow::SetNetInfo(const QString& username, const QString& player, const QString& room, const QString& port, const QString& ip) {
     _username = username;
     _room = room;
     _port = port.toInt();
@@ -184,7 +184,7 @@ void MainWindow::disconnectFromServer() {
     socket->bye();
 }
 
-void MainWindow::sendMessage(OPCODE s, QString u, QString message1, QString message2) {
+void MainWindow::sendMessage(OPCODE s, const QString& u, const QString& message1, const QString& message2) {
     ui->receive_edit->append(QString::number(static_cast<int>(s)) + " " + u + " " + message1 + " " + message2);
     const NetworkData data(s, u, message1, message2);
     log_.Message(game->Info().num_round_, true, socket->base()->peerAddress().toString(), data);
@@ -192,7 +192,7 @@ void MainWindow::sendMessage(OPCODE s, QString u, QString message1, QString mess
     ui->send_edit->clear();
 }
 
-void MainWindow::receiveMessage(NetworkData data) {
+void MainWindow::receiveMessage(const NetworkData& data) {
     ui->receive_edit->append(QString::number(static_cast<int>(data.op)) + " " + data.data1 + " " + data.data2 + " " + data.data3);
     log_.Message(game->Info().num_round_, false, socket->base()->peerAddress().toString(), data);
     if (data.op == OPCODE::READY_OP) {

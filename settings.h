@@ -14,7 +14,7 @@ class Settings : public QDialog {
 
    public:
     Settings(unsigned int boardsize, unsigned int countdown, unsigned int round, QWidget* parent = nullptr);
-    ~Settings();
+    ~Settings() override;
     unsigned int boardsize, countdown, round;
 
    private slots:

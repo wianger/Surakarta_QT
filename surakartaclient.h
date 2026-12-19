@@ -23,7 +23,7 @@ class SurakartaClient : public QObject {
     void finished(int code);
 
    private:
-    void Receive(NetworkData data);
+    void Receive(const NetworkData& data);
     void Send(const NetworkData& data);
     void Play();  // the AI's move, if it is our turn
     void Finish(int code);

@@ -29,12 +29,13 @@ SurakartaAgent::SurakartaAgent(std::chrono::milliseconds time_budget)
 void SurakartaAgent::Prepare(unsigned int n) {
     n_ = n;
     loops_.clear();
-    on_.assign(n * n, {});
-    neighbours_.assign(n * n, {});
+    on_.assign(std::size_t{n} * n, {});
+    neighbours_.assign(std::size_t{n} * n, {});
     for (unsigned int ring = 1; ring < n / 2; ring++) {
         // Four lines of n squares, an arc between consecutive lines (as in the rules).
         const unsigned int far = n - 1 - ring;
         std::vector<unsigned int> loop;
+        loop.reserve(std::size_t{4} * n);
         for (unsigned int k = 0; k < n; k++)
             loop.push_back(ring * n + k);
         for (unsigned int k = 0; k < n; k++)
@@ -224,7 +225,7 @@ SurakartaMove SurakartaAgent::CalculateMove(const SurakartaState& state) {
         for (auto& z : quiet_keys_)
             z = random();
     }
-    Cells cells(n * n);
+    Cells cells(std::size_t{n} * n);
     for (unsigned int x = 0; x < n; x++)
         for (unsigned int y = 0; y < n; y++)
             cells[x * n + y] = state.At({x, y});
@@ -263,7 +264,7 @@ SurakartaMove SurakartaAgent::CalculateMove(const SurakartaState& state) {
             if (best >= kWin - 64 || best <= -kWin + 64)
                 break;  // the result is decided
         }
-    } catch (const Timeout&) {
+    } catch (const Timeout&) {  // NOLINT(bugprone-empty-catch): running out of time is how the search stops
         // keep the choice of the last depth searched in full
     }
     return SurakartaMove({choice.from / n, choice.from % n}, {choice.to / n, choice.to % n}, me);

@@ -29,7 +29,7 @@ bool SurakartaPiece::GetSelect() const {
 }
 
 QRectF SurakartaPiece::boundingRect() const {
-    const qreal r = 180 / board_size_;  // the piece's radius
+    const qreal r = 180.0 / board_size_;  // the piece's radius
     const QPointF centre = SquareCentre(position_, board_size_);
     return QRectF(centre.x() - r, centre.y() - r, 2 * r, 2 * r);
 }

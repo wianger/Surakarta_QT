@@ -1,0 +1,12 @@
+Checks: >
+  bugprone-*,
+  performance-*,
+  modernize-use-override,
+  modernize-use-nullptr,
+  modernize-use-emplace,
+  misc-unused-using-decls,
+  misc-unused-parameters,
+  -bugprone-easily-swappable-parameters,
+  -performance-enum-size,
+  -bugprone-narrowing-conversions
+HeaderFilterRegex: '.*/Surakarta_QT/[^/]+\.h$'

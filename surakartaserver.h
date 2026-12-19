@@ -40,7 +40,7 @@ class SurakartaServer : public QObject {
         bool ready = false;
     };
 
-    void Receive(QTcpSocket* socket, NetworkData data);
+    void Receive(QTcpSocket* socket, const NetworkData& data);
     void Leave(QTcpSocket* socket);
     void Ready(Player& player, const NetworkData& data);
     void Move(Player& player, const NetworkData& data);

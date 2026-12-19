@@ -13,7 +13,7 @@ class Choose : public QDialog {
 
    public:
     explicit Choose(QWidget* parent = nullptr);
-    ~Choose();
+    ~Choose() override;
 
    private slots:
     void on_Local_clicked();

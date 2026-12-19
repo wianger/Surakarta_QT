@@ -21,21 +21,21 @@ struct Client {
     std::deque<NetworkData> inbox;
 
     explicit Client(quint16 port) {
-        QObject::connect(socket.get(), &NetworkSocket::receive, [this](NetworkData d) { inbox.push_back(d); });
+        QObject::connect(socket.get(), &NetworkSocket::receive, [this](const NetworkData& d) { inbox.push_back(d); });
         socket->hello("127.0.0.1", port);
         tcp->waitForConnected(2000);
     }
-    void Send(OPCODE op, QString a = "", QString b = "", QString c = "") { socket->send(NetworkData(op, a, b, c)); }
-    /// The next message, waiting up to `ms`; an op of 0 if none came.
+    void Send(OPCODE op, const QString& a = "", const QString& b = "", const QString& c = "") { socket->send(NetworkData(op, a, b, c)); }
+    /// The next message, waiting up to `ms`; if none came, LEAVE_OP (which a server never sends).
     NetworkData Next(int ms = 2000) {
         (void)QTest::qWaitFor([this] { return !inbox.empty(); }, ms);
         if (inbox.empty())
-            return NetworkData(OPCODE(0), "", "", "");
+            return NetworkData(OPCODE::LEAVE_OP, "", "", "");
         NetworkData d = inbox.front();
         inbox.pop_front();
         return d;
     }
-    void Ready(QString name, QString color) { Send(OPCODE::READY_OP, name, color, "1"); }
+    void Ready(const QString& name, const QString& color) { Send(OPCODE::READY_OP, name, color, "1"); }
 };
 
 QString Record() {
@@ -60,12 +60,15 @@ class TestServer : public QObject {
         return {std::move(a), std::move(b)};
     }
 
-   private slots:
-    void init() {
-        server_ = std::make_unique<SurakartaServer>(SurakartaServer::Options{6, 40, 500, false});
+    /// A fresh server; the 3 s clock is the protocol's, short ones are for the timeout test.
+    void Start(int timeout_ms = 3000, bool quit_when_empty = false) {
+        server_ = std::make_unique<SurakartaServer>(SurakartaServer::Options{6, 40, timeout_ms, quit_when_empty});
         QVERIFY(server_->Listen(0, QHostAddress::LocalHost));
         port_ = server_->Port();
     }
+
+   private slots:
+    void init() { Start(); }
     void cleanup() { server_.reset(); }
 
     void rejections() {
@@ -121,13 +124,14 @@ class TestServer : public QObject {
         {
             auto [a, b] = Game();
             b->Send(OPCODE::RESIGN_OP);  // not White's turn: ignored
-            QCOMPARE(a->Next(300).op, OPCODE(0));
+            QCOMPARE(a->Next(300).op, OPCODE::LEAVE_OP);
             a->Send(OPCODE::RESIGN_OP);
             const NetworkData d = b->Next();
             QCOMPARE(d.data2 + d.data3, N(SurakartaEndReason::RESIGN) + "1");
             QCOMPARE(Record(), QString("R#"));
         }
         {
+            Start(500);
             auto [a, b] = Game();
             a->Send(OPCODE::MOVE_OP, "A2", "A3");
             b->Next();
@@ -194,9 +198,7 @@ class TestServer : public QObject {
     }
 
     void quitsWhenEveryoneLeft() {
-        server_ = std::make_unique<SurakartaServer>(SurakartaServer::Options{6, 40, 500, true});
-        QVERIFY(server_->Listen(0, QHostAddress::LocalHost));
-        port_ = server_->Port();
+        Start(3000, true);
         QSignalSpy finished(server_.get(), &SurakartaServer::finished);
         {
             auto [a, b] = Game();

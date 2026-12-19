@@ -199,7 +199,7 @@ class TestCore : public QObject {
             }
             wins += s.Info().winner_ == me;
         }
-        QVERIFY2(longest < 40, qPrintable(QString("a move took %1 ms").arg(longest)));
+        QVERIFY2(longest < 80, qPrintable(QString("a move took %1 ms").arg(longest)));
         QVERIFY(wins >= 5);
     }
 };

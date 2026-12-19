@@ -75,7 +75,7 @@ void SurakartaServer::Reject(QTcpSocket* socket, const QString& name, const QStr
     Send(socket, NetworkData(OPCODE::REJECT_OP, name, reason, ""));
 }
 
-void SurakartaServer::Receive(QTcpSocket* socket, NetworkData data) {
+void SurakartaServer::Receive(QTcpSocket* socket, const NetworkData& data) {
     log_.Message(Step(), false, Peer(socket), data);
     Player* player = Find(socket);
     if (!player)
@@ -158,10 +158,11 @@ void SurakartaServer::StartGame() {
 void SurakartaServer::Move(Player& player, const NetworkData& data) {
     if (!state_ || !player.ready)
         return;
+    SurakartaState& state = *state_;
     Player* other = Opponent(player);
     const SurakartaMove move(StringToPosition(data.data1), StringToPosition(data.data2), ColorOf(player));
     const int step = static_cast<int>(Step());
-    const SurakartaMoveResponse response = state_->Move(move);
+    const SurakartaMoveResponse response = state.Move(move);
     record_.Add(data.data1, data.data2);
     // Even an illegal move goes to the opponent first; "998244353" says END_OP follows.
     if (other)
@@ -189,13 +190,16 @@ void SurakartaServer::Timeout() {
 
 void SurakartaServer::EndGame(const QString& move_reason) {
     timer_.stop();
+    if (!state_)
+        return;
     const SurakartaGameInfo info = state_->Info();
+    const unsigned int moves = state_->MovesPlayed();
     record_.Finish(info.end_reason_);
     const NetworkData end(OPCODE::END_OP, move_reason, Number(info.end_reason_), Number(info.winner_));
     for (Player& player : players_)
         if (player.ready && player.socket->state() == QAbstractSocket::ConnectedState)
             Send(player.socket, end);
-    log_.Note("game over after " + QString::number(state_->MovesPlayed()) +
+    log_.Note("game over after " + QString::number(moves) +
               " moves: " + Number(info.end_reason_) + ", winner " + Number(info.winner_));
     state_.reset();
     for (Player& player : players_) {  // READY_OP again for another game

@@ -30,7 +30,7 @@ class MainWindow : public QMainWindow {
 
    public:
     MainWindow(unsigned int b = kDefaultBoardSize, unsigned int c = kDefaultCountdown, unsigned int round = kDefaultMaxNoCaptureRound, QWidget* parent = nullptr);
-    ~MainWindow();
+    ~MainWindow() override;
     void updatePlayerInfo();
     /// Ends the game: records the result, finishes the record file and shows the settlement.
     void gameOver(SurakartaEndReason reason, SurakartaPlayer winner);
@@ -43,15 +43,15 @@ class MainWindow : public QMainWindow {
     void connected_successfully();
     void connectToServer();
     void disconnectFromServer();
-    void sendMessage(OPCODE, QString, QString, QString);
-    void receiveMessage(NetworkData);
+    void sendMessage(OPCODE, const QString&, const QString&, const QString&);
+    void receiveMessage(const NetworkData&);
     /// Records and shows a move; `mine` (not the opponent's from the server) is also sent online.
     void Move(SurakartaMove, bool mine = true);
     /// The winner's pieces minus the loser's; 0 without a winner.
     int netPieces() const;
     /// Ends the record file with the end reason's letter and "#", and closes it.
     void finishRecord(SurakartaEndReason reason);
-    void SetNetInfo(QString, QString, QString, QString, QString);
+    void SetNetInfo(const QString&, const QString&, const QString&, const QString&, const QString&);
     /// Online the server keeps time: no local countdown until READY_OP.
     void SetNet(bool t) {
         is_net = t;

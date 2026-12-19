@@ -20,8 +20,8 @@ class GlobalRandomGenerator {
             try {
                 return static_cast<unsigned int>(std::stoi(seedStr));
             } catch (const std::exception& e) {
-                std::cerr << "Failed to parse CUSTOM_SEED: " << e.what() << std::endl;
-                std::cerr << "Using std::random_device{}() instead." << std::endl;
+                std::cerr << "Failed to parse CUSTOM_SEED: " << e.what() << '\n';
+                std::cerr << "Using std::random_device{}() instead." << '\n';
             }
         }
 

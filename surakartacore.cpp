@@ -3,7 +3,7 @@
 #include <cstdlib>
 
 SurakartaState::SurakartaState(unsigned int size, unsigned int max_no_capture_round)
-    : size_(size), max_no_capture_round_(max_no_capture_round), cells_(size * size, PieceColor::NONE) {
+    : size_(size), max_no_capture_round_(max_no_capture_round), cells_(std::size_t{size} * size, PieceColor::NONE) {
     for (unsigned int x = 0; x < size; x++)
         for (unsigned int y = 0; y < size; y++)
             if (y < 2)

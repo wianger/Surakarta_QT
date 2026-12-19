@@ -28,7 +28,7 @@ void SurakartaClient::Send(const NetworkData& data) {
     socket_->send(data);
 }
 
-void SurakartaClient::Receive(NetworkData data) {
+void SurakartaClient::Receive(const NetworkData& data) {
     log_.Message(Step(), false, tcp_->peerAddress().toString(), data);
     switch (data.op) {
         case OPCODE::READY_OP:  // the game starts: data2 is our colour
@@ -67,11 +67,12 @@ void SurakartaClient::Receive(NetworkData data) {
 void SurakartaClient::Play() {
     if (!state_ || state_->Info().IsEnd() || state_->Info().current_player_ != side_)
         return;
-    const SurakartaMove move = agent_.CalculateMove(*state_);
+    SurakartaState& state = *state_;
+    const SurakartaMove move = agent_.CalculateMove(state);
     const QString from = PositionToString(move.from), to = PositionToString(move.to);
     record_.Add(from, to);
     Send(NetworkData(OPCODE::MOVE_OP, from, to, ""));  // logged with this move's number
-    state_->Move(move);
+    state.Move(move);
 }
 
 void SurakartaClient::Finish(int code) {

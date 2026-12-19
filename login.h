@@ -13,7 +13,7 @@ class Login : public QDialog {
 
    public:
     explicit Login(QWidget* parent = nullptr);
-    ~Login();
+    ~Login() override;
 
    private slots:
     void on_Confirm_clicked();

@@ -94,7 +94,7 @@ class TestWindow : public QObject {
 
     void loginChecked() {
         Login login;
-        auto fill = [&](QString user, QString color, QString room, QString port, QString ip) {
+        auto fill = [&](const QString& user, const QString& color, const QString& room, const QString& port, const QString& ip) {
             Child<QLineEdit>(&login, "UsernameEdit")->setText(user);
             Child<QLineEdit>(&login, "PlayerEdit")->setText(color);
             Child<QLineEdit>(&login, "RoomEdit")->setText(room);
