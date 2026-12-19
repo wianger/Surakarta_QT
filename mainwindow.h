@@ -29,7 +29,9 @@ public:
     MainWindow(unsigned int b = 6, unsigned int c = 10, unsigned int round = 40, QWidget *parent = nullptr);
     ~MainWindow();
     void updatePlayerInfo();
-    void endGame(QString, QString);
+    /// Ends the game: records the result, finishes the record file and shows the settlement.
+    void gameOver(SurakartaEndReason reason, SurakartaPlayer winner);
+    void endGame();
     void restartGame();
     void newGame();
     bool loadRecord();

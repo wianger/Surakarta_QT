@@ -166,6 +166,14 @@ SurakartaMoveResponse SurakartaState::Move(const SurakartaMove& move) {
     return {reason, end_reason, winner};
 }
 
+unsigned int SurakartaState::MovesPlayed() const {
+    // num_round_ is the move about to be made, except after a move that ended the game.
+    const SurakartaEndReason reason = info_.end_reason_;
+    const bool by_move = reason == SurakartaEndReason::CHECKMATE || reason == SurakartaEndReason::STALEMATE ||
+                         reason == SurakartaEndReason::ILLIGAL_MOVE;
+    return by_move ? info_.num_round_ : info_.num_round_ - 1;
+}
+
 void SurakartaState::End(SurakartaEndReason reason, SurakartaPlayer winner) {
     info_.end_reason_ = reason;
     info_.winner_ = winner;

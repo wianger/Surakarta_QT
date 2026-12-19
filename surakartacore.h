@@ -124,6 +124,8 @@ public:
     PieceColor At(SurakartaPosition p) const { return cells_[p.x * size_ + p.y]; }
     unsigned int Count(PieceColor color) const;
     const SurakartaGameInfo& Info() const { return info_; }
+    /// Moves made so far, an illegal last move included.
+    unsigned int MovesPlayed() const;
 
     SurakartaIllegalMoveReason JudgeMove(const SurakartaMove& move) const;
     /// How the game ends if the current player makes a move judged `reason`; NONE if it goes on.

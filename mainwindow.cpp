@@ -1,7 +1,9 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 #include <algorithm>
+#include <QClipboard>
 #include <QFileInfo>
+#include <QGuiApplication>
 
 MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned int round, QWidget *parent)
     : QMainWindow(parent)
@@ -57,10 +59,8 @@ void MainWindow::aiMove()
 {
     auto move = agent->CalculateMove(game->State());
     Move(move);
-    if(!is_net && game->Info().IsEnd()){
-        finishRecord(game->Info().end_reason_);
-        endGame("", "");
-    }
+    if(!is_net && game->Info().IsEnd())
+        gameOver(game->Info().end_reason_, game->Info().winner_);
 }
 
 int MainWindow::netPieces() const
@@ -73,6 +73,10 @@ int MainWindow::netPieces() const
 
 void MainWindow::finishRecord(SurakartaEndReason reason)
 {
+    if (!file_open) {  // over before any move (a first-move timeout): the record is just "T#"
+        file_open = true;
+        record_.Start();
+    }
     record_.Finish(reason);
 }
 
@@ -89,22 +93,32 @@ void MainWindow::updateCountdown()
         update();
     } else {
         timer->stop();
-        if(!is_net){
-            finishRecord(SurakartaEndReason::TIMEOUT);
-            endGame(endReason2String(SurakartaEndReason::TIMEOUT), player2str(ReverseColor(game->Info().current_player_)));
-        }
+        if(!is_net)  // online, the server keeps time and sends END_OP
+            gameOver(SurakartaEndReason::TIMEOUT, ReverseColor(game->Info().current_player_));
     }
 }
 
-void MainWindow::endGame(QString SurakartaEndReason, QString Winner)
+void MainWindow::gameOver(SurakartaEndReason reason, SurakartaPlayer winner)
+{
+    game->End(reason, winner);
+    finishRecord(reason);
+    endGame();
+}
+
+void MainWindow::endGame()
 {
     is_ai = false;
     _ai->stop();
-    QString endMessage;
-    endMessage = "SurakartaEndReason: " + SurakartaEndReason + "\n"
-                 + "Winner: " + Winner + "\n"
-                 + "步数: " + QString::number(game->Info().num_round_) + "\n"
-                 + "净胜子数： " + QString::number(netPieces()) + "\n";
+    const SurakartaGameInfo& info = game->Info();
+    const QString winner = info.winner_ == SurakartaPlayer::NONE ? QString("DRAW") : player2str(info.winner_);
+    const QString endMessage = "SurakartaEndReason: " + endReason2String(info.end_reason_) + "\n"
+                               + "Winner: " + winner + "\n"
+                               + "步数: " + QString::number(game->State().MovesPlayed()) + "\n"
+                               + "净胜子数： " + QString::number(netPieces()) + "\n";
+    // The course wants the settlement uploaded by hand after a match: keep it in the message
+    // panel and on the clipboard.
+    ui->receive_edit->append(endMessage);
+    QGuiApplication::clipboard()->setText(endMessage);
     timer->stop();
     record_.Close();
     QMessageBox::StandardButton result = QMessageBox::information(this, "游戏结束", endMessage);
@@ -210,12 +224,12 @@ void MainWindow::receiveMessage(NetworkData data) {
             Move(move);
         }
     }
-    else if(data.op == OPCODE::END_OP){
-        finishRecord(static_cast<SurakartaEndReason>(data.data2.toInt()));  // END_OP sends the number
-        endGame(data.data2, data.data3);
+    else if(data.op == OPCODE::END_OP)  // the server's verdict, as numbers
+        gameOver(static_cast<SurakartaEndReason>(data.data2.toInt()), static_cast<SurakartaPlayer>(data.data3.toInt()));
+    else if(data.op == OPCODE::REJECT_OP) {
+        QMessageBox::warning(this, "联机", "服务端拒绝了这次准备" + (data.data2.isEmpty() ? QString() : "：" + data.data2));
+        disconnectFromServer();
     }
-    else if(data.op == OPCODE::REJECT_OP)
-        endGame("", "");
 }
 
 void MainWindow::onSendMsgClicked()
@@ -290,8 +304,7 @@ void MainWindow::on_resigne_clicked()
     if (is_net)
         sendMessage(OPCODE::RESIGN_OP, "", "", "");
     else {
-        finishRecord(SurakartaEndReason::RESIGN);
-        endGame(endReason2String(SurakartaEndReason::RESIGN), player2str(ReverseColor(game->Info().current_player_)));
+        gameOver(SurakartaEndReason::RESIGN, ReverseColor(game->Info().current_player_));
     }
 }
 
@@ -395,8 +408,6 @@ void MainWindow::onMoveClicked()
     if(SurakartaBoard::selected_num == 2){
         Move(move);
     }
-    if(!is_net && game->Info().IsEnd()){
-        finishRecord(game->Info().end_reason_);
-        endGame("", "");
-    }
+    if(!is_net && game->Info().IsEnd())
+        gameOver(game->Info().end_reason_, game->Info().winner_);
 }

@@ -34,8 +34,10 @@ inline QString player2str(SurakartaPlayer pl)
     QString player;
     if(pl == PieceColor::BLACK)
         player = "BLACK";
-    else
+    else if(pl == PieceColor::WHITE)
         player = "WHITE";
+    else
+        player = "NONE";
     return player;
 }
 

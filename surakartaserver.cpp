@@ -192,8 +192,7 @@ void SurakartaServer::EndGame(const QString& move_reason) {
     for (Player& player : players_)
         if (player.ready && player.socket->state() == QAbstractSocket::ConnectedState)
             Send(player.socket, end);
-    log_.Note("game over after " + QString::number(info.num_round_ - (info.end_reason_ == SurakartaEndReason::RESIGN ||
-                                                                       info.end_reason_ == SurakartaEndReason::TIMEOUT)) +
+    log_.Note("game over after " + QString::number(state_->MovesPlayed()) +
               " moves: " + Number(info.end_reason_) + ", winner " + Number(info.winner_));
     state_.reset();
     for (Player& player : players_) {  // READY_OP again for another game

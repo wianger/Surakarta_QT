@@ -35,6 +35,8 @@ public:
     const SurakartaState& State() const { return state_; }
     const SurakartaGameInfo& Info() const { return state_.Info(); }
     bool IsEnd() const { return state_.Info().IsEnd(); }
+    /// Ends the game for a reason off the board (resignation, timeout) or as the server says.
+    void End(SurakartaEndReason reason, SurakartaPlayer winner) { state_.End(reason, winner); }
     void ClearHighlights();
     /// Ends a running move animation: the piece lands on its square, a captured piece disappears.
     void FinishAnimation();
