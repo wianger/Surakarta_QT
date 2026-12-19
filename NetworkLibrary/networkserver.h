@@ -16,15 +16,12 @@ class NetworkServer : public QTcpServer {
     void parseError(const InvalidMessage&);
     void leave(QTcpSocket*);
 
-   private slots:
-    void receiveData(QObject*);
-    void disconnect(QObject*);
+   private:
+    void receiveData(QTcpSocket* client);
+    void removeClient(QTcpSocket* client);
     void newconnection();
 
-   private:
     QList<QTcpSocket*> clients;
-    QSignalMapper* disconnMapper;
-    QSignalMapper* recvMapper;
 };
 
 #endif  // NETWORKSERVER_H

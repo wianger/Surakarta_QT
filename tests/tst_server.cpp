@@ -150,6 +150,37 @@ class TestServer : public QObject {
         }
     }
 
+    // TCP may cut a message in two: both the server and the client socket wait for the rest.
+    void splitMessages() {
+        QTcpSocket raw;
+        raw.connectToHost("127.0.0.1", port_);
+        QVERIFY(raw.waitForConnected(2000));
+        Client b(port_);
+        b.Ready("B", "WHITE");
+        NetworkData ready(OPCODE::READY_OP, "A", "BLACK", "1");
+        const QByteArray message = ready.encode();
+        raw.write(message.left(10));
+        raw.flush();
+        QTest::qWait(200);
+        raw.write(message.mid(10));
+        raw.flush();
+        QCOMPARE(b.Next().data1, QString("A"));  // the game started: the server read A's READY_OP
+
+        QTcpServer listener;
+        QVERIFY(listener.listen(QHostAddress::LocalHost));
+        Client c(listener.serverPort());
+        QVERIFY(listener.waitForNewConnection(2000));
+        QTcpSocket* peer = listener.nextPendingConnection();
+        NetworkData move(OPCODE::MOVE_OP, "A2", "A3", "");
+        const QByteArray bytes = move.encode();
+        peer->write(bytes.left(7));
+        peer->flush();
+        QTest::qWait(200);
+        peer->write(bytes.mid(7));
+        peer->flush();
+        QCOMPARE(c.Next().data2, QString("A3"));
+    }
+
     void chat() {
         auto [a, b] = Game();
         a->Send(OPCODE::CHAT_OP, "A", "hello");

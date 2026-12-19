@@ -20,20 +20,16 @@ void NetworkSocket::bye() {
     this->socket->disconnectFromHost();
 }
 
+// Messages are lines; TCP may deliver part of one, which stays in the socket until its '\n' comes.
 void NetworkSocket::receiveData() {
-    auto whole_block = this->socket->readAll();
-    auto blocks = whole_block.split('\n');
-    for (const auto& block : blocks) {
+    while (this->socket->canReadLine()) {
+        const QByteArray line = this->socket->readLine().trimmed();
+        if (line.isEmpty())
+            continue;
         try {
-            NetworkData recv(block);
-            qDebug() << "Client: "
-                     << static_cast<int>(recv.op)
-                     << ' ' << recv.data1 << ' ' << recv.data2 << ' ' << recv.data3 << Qt::endl;
-            emit receive(recv);
+            emit receive(NetworkData(line));
         } catch (const InvalidMessage& e) {
-            if (!e.messageReceived().isEmpty()) {
-                emit parseError(e);
-            }
+            emit parseError(e);
         }
     }
 }
