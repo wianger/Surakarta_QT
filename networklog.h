@@ -2,7 +2,7 @@
 #define NETWORKLOG_H
 
 #include <QFile>
-#include "../NetworkLibrary/networkdata.h"
+#include "NetworkLibrary/networkdata.h"
 
 /// The network log the course asks for, one line per message:
 /// Beijing time, move number, SEND or RECV, the peer's IP, the op and its three data fields.

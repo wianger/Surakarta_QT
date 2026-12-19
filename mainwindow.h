@@ -6,7 +6,7 @@
 #include <surakartagame.h>
 #include <QTimer>
 #include <QMessageBox>
-#include "../NetworkLibrary/networksocket.h"
+#include "NetworkLibrary/networksocket.h"
 #include "surakartaagent.h"
 #include <QFile>
 #include <QStringList>

@@ -74,3 +74,7 @@ CMakeLists.txt.user*
 
 build/
 
+
+# written by the programs when run from the source folder
+record/
+log/

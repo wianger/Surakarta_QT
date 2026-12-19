@@ -4,7 +4,7 @@
 #include <QTcpSocket>
 #include <memory>
 #include <optional>
-#include "../NetworkLibrary/networksocket.h"
+#include "NetworkLibrary/networksocket.h"
 #include "gamerecord.h"
 #include "networklog.h"
 #include "surakartaagent.h"

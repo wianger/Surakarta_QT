@@ -5,7 +5,7 @@
 #include <QList>
 #include <QTimer>
 #include <optional>
-#include "../NetworkLibrary/networkserver.h"
+#include "NetworkLibrary/networkserver.h"
 #include "gamerecord.h"
 #include "networklog.h"
 #include "surakartacore.h"
