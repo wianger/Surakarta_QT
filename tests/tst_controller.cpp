@@ -1,6 +1,7 @@
 // GameController, what the window shows and does: clicks, local games, the record and its
 // replay, the settlement, the AI on its worker thread, and online games through the referee.
 #include <QClipboard>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
 #include <QRegularExpression>
@@ -106,7 +107,9 @@ class TestController : public QObject {
                 QVERIFY(p.x() >= 0 && p.y() >= 0 && p.x() <= 5 && p.y() <= 5);  // never off the board
             }
             QVERIFY(route.size() == 2);
+            QVERIFY(call[3].toInt() >= 350);  // a step is still seen
         }
+        const int step_ms = moved[0][3].toInt();
         std::mt19937 rng(9);
         bool arc = false;  // play on until a capture leaves the board on its way
         for (int i = 0; i < 300 && !arc && g.playing(); i++) {
@@ -118,6 +121,8 @@ class TestController : public QObject {
                 const QPointF p = point.toPointF();
                 arc = arc || p.x() < 0 || p.y() < 0 || p.x() > 5 || p.y() > 5;
             }
+            if (arc)  // a longer route takes longer, within 1.6 s
+                QVERIFY(moved[0][3].toInt() > step_ms && moved[0][3].toInt() <= 1600);
         }
         QVERIFY(arc);
     }
@@ -248,11 +253,16 @@ class TestController : public QObject {
         QVERIFY(g.startLocal(6, 30, 40, "WHITE").isEmpty());
         QVERIFY(g.flipped());  // we play Black: shown at the bottom
         QCOMPARE(g.status(), QString("Your move (BLACK)"));
+        QSignalSpy moved(&g, &GameController::moved);
+        QElapsedTimer since;
+        since.start();
         Click(g, SurakartaMove({0, 1}, {0, 2}, PieceColor::BLACK));
         QCOMPARE(g.State()->Info().num_round_, 2u);
+        const int ours = moved[0][3].toInt();
         g.clickSquare(0, 4);  // White's piece: the AI's, not ours
         QCOMPARE(g.selected(), -1);
         QTRY_COMPARE(g.State()->Info().num_round_, 3u);  // the AI answered
+        QVERIFY(since.elapsed() >= ours);                // after our move's animation
         QCOMPARE(g.turn(), QString("BLACK"));
         g.resign();
         QVERIFY(g.result().contains("Winner: WHITE"));

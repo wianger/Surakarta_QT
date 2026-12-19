@@ -42,12 +42,12 @@ Item {
 
     Connections {
         target: board.game
-        function onMoved(to, route, captured) {
+        function onMoved(to, route, captured, duration) {
             travel.stop()
             board.route = route
             board.movingTo = to
             board.capturedColor = captured
-            travel.duration = Math.max(250, Math.min(1500, route.length * 25))
+            travel.duration = duration
             board.progress = 0
             travel.start()
         }
@@ -57,7 +57,7 @@ Item {
         target: board
         property: "progress"
         to: 1
-        easing.type: Easing.InOutQuad
+        easing.type: Easing.Linear  // an even speed: the route's points are evenly spaced
         onFinished: board.movingTo = -1
     }
 

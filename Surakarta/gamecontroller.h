@@ -102,9 +102,10 @@ class GameController : public QObject {
     /// QML read the whole board again.
     void changed();
     void clockChanged();
-    /// A legal move was played: QML animates it along `route` (square coordinates, x then y),
-    /// showing `captured` (a colour, or -1) on the target square until the piece arrives.
-    void moved(int to, const QVariantList& route, int captured);
+    /// A legal move was played: QML animates it along `route` (square coordinates, x then y) at
+    /// an even speed for `duration` ms, showing `captured` (a colour, or -1) on the target square
+    /// until the piece arrives.
+    void moved(int to, const QVariantList& route, int captured, int duration);
     /// The game is over; `text` is the settlement (also in the messages and on the clipboard).
     void gameOver(const QString& text);
     /// Something the player should know: a rejection, a lost connection, no record to replay.
@@ -121,7 +122,8 @@ class GameController : public QObject {
     void Tick();
     void Think();
     void Note(const QString& text);
-    QVariantList Route(const SurakartaState& before, const SurakartaMove& move) const;
+    /// The route's points, and its length in squares.
+    QVariantList Route(const SurakartaState& before, const SurakartaMove& move, qreal& length) const;
 
     Mode mode_ = Idle;
     std::optional<SurakartaState> state_;
@@ -131,6 +133,7 @@ class GameController : public QObject {
     bool ai_on_ = false, thinking_ = false;
     SurakartaPlayer ai_side_ = SurakartaPlayer::NONE;  // locally, the side the AI plays (NONE: two players)
     int think_ms_ = -1;    // -1: the default for the mode
+    int animation_ms_ = 0;  // of the last move shown: the AI waits for it before answering
     quint64 game_id_ = 0;  // changes with every game, so a late search result is dropped
     QString result_;
     QStringListModel messages_;

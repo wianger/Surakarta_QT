@@ -250,9 +250,9 @@ void GameController::Play(const SurakartaMove& move) {
     }
     StartClock();
     emit changed();
-    if (AiMoves()) {  // the AI's turn: a moment first, to see the last move
+    if (AiMoves()) {  // the AI's turn: once the last move has been seen in full
         const quint64 id = game_id_;
-        QTimer::singleShot(200, this, [this, id] {
+        QTimer::singleShot(animation_ms_ + 150, this, [this, id] {
             if (id == game_id_)
                 Think();
         });
@@ -261,17 +261,23 @@ void GameController::Play(const SurakartaMove& move) {
 
 void GameController::Show(const SurakartaMove& move, int captured, const SurakartaState& before) {
     selected_ = -1;
-    emit moved(Index(move.to, before.Size()), Route(before, move), captured);
+    qreal length = 0;
+    const QVariantList route = Route(before, move, length);
+    // About 0.13 s a square at an even speed; short steps still visible, long captures not slow.
+    animation_ms_ = std::clamp(static_cast<int>(300 + 130 * length), 350, 1600);
+    emit moved(Index(move.to, before.Size()), route, captured, animation_ms_);
 }
 
-QVariantList GameController::Route(const SurakartaState& before, const SurakartaMove& move) const {
+QVariantList GameController::Route(const SurakartaState& before, const SurakartaMove& move, qreal& length) const {
     // The on-screen path in square units. A step (diagonal ones included) is a straight line; a
     // capture follows its loop: straight between neighbours, a 3/4 circle around a corner where
     // the loop leaves the board.
     auto centre = [](SurakartaPosition p) { return QPointF(p.x, p.y); };
     const std::vector<SurakartaPosition> squares = before.CaptureRoute(move.from, move.to);
-    if (squares.empty())
+    if (squares.empty()) {
+        length = QLineF(centre(move.from), centre(move.to)).length();
         return {centre(move.from), centre(move.to)};
+    }
     const unsigned int n = before.Size();
     QPainterPath path(centre(squares.front()));
     for (std::size_t k = 1; k < squares.size(); k++) {
@@ -291,6 +297,7 @@ QVariantList GameController::Route(const SurakartaState& before, const Surakarta
         const qreal sweep = QLineF(arc.currentPosition(), pb).length() < 0.01 ? 270 : -270;
         path.arcTo(box, start, sweep);
     }
+    length = path.length();
     QVariantList points;
     const int samples = std::max(2, static_cast<int>(std::ceil(path.length() * 12)));
     for (int k = 0; k <= samples; k++)
