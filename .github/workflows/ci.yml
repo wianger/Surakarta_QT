@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Build all three programs and run the tests, on Linux and on Windows (where the course's
+  # Server_Team_7.exe and Client_Team_7.exe run).
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.13.0"
+          cache: true
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ${{ runner.os == 'Linux' && '-G Ninja' || '' }}
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: clang-tidy
+        if: runner.os == 'Linux'
+        run: pipx run --spec clang-tidy==21.1.6 clang-tidy -p build --quiet --warnings-as-errors='*' *.cpp tests/*.cpp
+
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: clang-format
+        run: pipx run --spec clang-format==21.1.8 clang-format --dry-run --Werror *.cpp *.h tests/*.cpp NetworkLibrary/*.cpp NetworkLibrary/*.h
