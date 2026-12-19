@@ -119,7 +119,8 @@ class GameController : public QObject {
     void Play(const SurakartaMove& move);
     void Show(const SurakartaMove& move, int captured, const SurakartaState& before);
     void Finish(SurakartaEndReason reason, SurakartaPlayer winner);
-    void StartClock();
+    /// A full countdown, running after `delay_ms` (locally, the last move's animation).
+    void StartClock(int delay_ms = 0);
     void Tick();
     void Think();
     void Note(const QString& text);

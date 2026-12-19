@@ -291,6 +291,14 @@ class TestController : public QObject {
         g.resign();
         g.playAgain();
         QTRY_COMPARE(g.State()->Info().num_round_, 2u);  // the same opponent again
+
+        // One second a move: the AI's time starts after our move's animation, so it answers in time.
+        GameController quick(dir_.path(), nullptr);
+        QVERIFY(quick.startLocal(6, 1, 40, "WHITE").isEmpty());
+        Click(quick, SurakartaMove({1, 1}, {2, 2}, PieceColor::BLACK));
+        QTRY_COMPARE_WITH_TIMEOUT(quick.State()->Info().num_round_, 3u, 5000);
+        QVERIFY(quick.playing());
+        QCOMPARE(quick.timeLeft(), 1);  // ours, not yet running: the AI's move is still shown
     }
 
     // Online: the window's side by the AI against a session that plays random moves; the records

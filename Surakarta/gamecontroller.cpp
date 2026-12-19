@@ -252,7 +252,7 @@ void GameController::Play(const SurakartaMove& move) {
         Finish(response.end_reason_, response.winner_);
         return;
     }
-    StartClock();
+    StartClock(response.IsLegal() ? animation_ms_ : 0);  // the move's time starts once it is seen
     emit changed();
     if (AiMoves()) {  // the AI's turn: once the last move has been seen in full
         const quint64 id = game_id_;
@@ -337,13 +337,14 @@ void GameController::Finish(SurakartaEndReason reason, SurakartaPlayer winner) {
     emit gameOver(result_);
 }
 
-void GameController::StartClock() {
+void GameController::StartClock(int delay_ms) {
     time_left_ = static_cast<int>(seconds_);
-    clock_.start();
+    clock_.start(1000 + delay_ms);  // the first tick later; then every second (Tick)
     emit clockChanged();
 }
 
 void GameController::Tick() {
+    clock_.setInterval(1000);
     if (time_left_ > 0)
         time_left_--;
     emit clockChanged();
