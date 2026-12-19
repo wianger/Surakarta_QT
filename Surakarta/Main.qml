@@ -106,17 +106,17 @@ ApplicationWindow {
                     enabled: controller.replayStep < controller.replayLength
                     onClicked: controller.replayGo(controller.replayStep + 1)
                 }
-                SpinBox {
-                    id: jumpTo
-                    from: 0
-                    to: controller.replayLength
-                    editable: true
-                }
-                Button {
-                    objectName: "jump"
-                    text: "Jump"
-                    onClicked: controller.replayGo(jumpTo.value)
-                }
+            }
+            Slider {  // drag to any move of the replay
+                objectName: "replaySlider"
+                visible: controller.mode === GameController.Replay
+                Layout.fillWidth: true
+                from: 0
+                to: controller.replayLength
+                stepSize: 1
+                snapMode: Slider.SnapAlways
+                value: controller.replayStep
+                onMoved: controller.replayGo(Math.round(value))
             }
             Label {
                 text: "Messages"

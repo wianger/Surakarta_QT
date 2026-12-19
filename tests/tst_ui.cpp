@@ -77,6 +77,25 @@ class TestUi : public QObject {
         game_->leave();
     }
 
+    // The replay's controls stay inside the window: Back, Next and a slider to any move.
+    void replayControls() {
+        game_->startLocal(6, 30, 40);
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));
+        game_->resign();
+        QTest::keyClick(window_, Qt::Key_Escape);  // the settlement's dialog
+        QVERIFY(game_->startReplay());
+        for (const char* name : {"back", "next", "replaySlider"}) {
+            QQuickItem* item = Item(name);
+            QVERIFY2(item && item->isVisible(), name);
+            const QRectF r = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+            QVERIFY2(r.right() <= window_->width() && r.bottom() <= window_->height(), name);
+        }
+        ClickItem("next");
+        QCOMPARE(game_->replayStep(), 1);
+        game_->leave();
+    }
+
     void scales() {
         game_->startLocal(6, 30, 40);
         const qreal before = Item("board")->property("unit").toReal();
