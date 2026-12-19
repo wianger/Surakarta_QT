@@ -29,7 +29,7 @@ MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned 
         timer->start(1000);
 }
 
-void MainWindow::Move(SurakartaMove move, bool is_ai)
+void MainWindow::Move(SurakartaMove move)
 {
     if (!file_open) {
         file_open = true;  // a new game: start the record afresh
@@ -41,7 +41,7 @@ void MainWindow::Move(SurakartaMove move, bool is_ai)
     file.flush();
     if(is_net)
         sendMessage(data.op, data.data1, data.data2, "");
-    game->Move(move, is_ai);
+    game->Move(move);
     restTime = CountDown;
     ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
     timer->start(1000);
@@ -59,25 +59,33 @@ void MainWindow::SetNetInfo(QString username, QString player, QString room, QStr
 
 void MainWindow::aiMove()
 {
-    auto move = agent->CalculateMove();
-    Move(move, true);
-    if(!is_net && game->game_info_->IsEnd()){
-        finishRecord(game->game_info_->end_reason_);
+    auto move = agent->CalculateMove(game->State());
+    Move(move);
+    if(!is_net && game->Info().IsEnd()){
+        finishRecord(game->Info().end_reason_);
         endGame("", "");
     }
+}
+
+int MainWindow::netPieces() const
+{
+    const SurakartaPlayer winner = game->Info().winner_;
+    if (winner != SurakartaPlayer::BLACK && winner != SurakartaPlayer::WHITE)
+        return 0;
+    return int(game->State().Count(winner)) - int(game->State().Count(ReverseColor(winner)));
 }
 
 void MainWindow::finishRecord(SurakartaEndReason reason)
 {
     if (!file.isOpen())
         return;
-    file.write((QString(endReasonLetter(reason)) + "#").toUtf8());
+    file.write((QString(QChar(EndReasonLetter(reason))) + "#").toUtf8());
     file.close();
 }
 
 void MainWindow::updatePlayerInfo()
 {
-    ui->label->setText("Current_Player : " + player2str(game->game_info_->current_player_));
+    ui->label->setText("Current_Player : " + player2str(game->Info().current_player_));
 }
 
 void MainWindow::updateCountdown()
@@ -90,7 +98,7 @@ void MainWindow::updateCountdown()
         timer->stop();
         if(!is_net){
             finishRecord(SurakartaEndReason::TIMEOUT);
-            endGame(endReason2String(SurakartaEndReason::TIMEOUT), player2str(ReverseColor(game->game_info_->current_player_)));
+            endGame(endReason2String(SurakartaEndReason::TIMEOUT), player2str(ReverseColor(game->Info().current_player_)));
         }
     }
 }
@@ -102,8 +110,8 @@ void MainWindow::endGame(QString SurakartaEndReason, QString Winner)
     QString endMessage;
     endMessage = "SurakartaEndReason: " + SurakartaEndReason + "\n"
                  + "Winner: " + Winner + "\n"
-                 + "步数: " + QString::number(game->game_info_->num_round_) + "\n"
-                 + "净胜子数： " + QString::number(game->rule_manager_->winnum) + "\n";
+                 + "步数: " + QString::number(game->Info().num_round_) + "\n"
+                 + "净胜子数： " + QString::number(netPieces()) + "\n";
     timer->stop();
     file.close();
     QMessageBox::StandardButton result = QMessageBox::information(this, "游戏结束", endMessage);
@@ -127,7 +135,7 @@ void MainWindow::newGame()
     game->board_->setGeometry(0, 0, SIZE + 10, SIZE + 10);
     game->board_->show();
     game->StartGame();
-    agent = new SurakartaAgent(game->GetBoard(), game->GetGameInfo(), game->GetRuleManager());
+    agent = new SurakartaAgent;
     connect(game->board_.get(), &SurakartaBoard::promt, this, &MainWindow::onPromptClicked);
     connect(game->board_.get(), &SurakartaBoard::cancle, this, &MainWindow::canclePrompt);
     connect(game->board_.get(), &SurakartaBoard::move, this, &MainWindow::onMoveClicked);
@@ -190,19 +198,19 @@ void MainWindow::receiveMessage(NetworkData data) {
         if(game->player == "BLACK"){
             timer->start(1000);
             if(is_ai){
-                auto move = agent->CalculateMove();
-                Move(move, true);
+                auto move = agent->CalculateMove(game->State());
+                Move(move);
             }
         }
     }
     else if(data.op == OPCODE::MOVE_OP){
         SurakartaPosition from = StringToPosition(data.data1);
         SurakartaPosition to = StringToPosition(data.data2);
-        SurakartaMove move = SurakartaMove(from, to, game->game_info_->current_player_);
-        Move(move, false);
+        SurakartaMove move = SurakartaMove(from, to, game->Info().current_player_);
+        Move(move);
         if(is_ai){
-            auto move = agent->CalculateMove();
-            Move(move, true);
+            auto move = agent->CalculateMove(game->State());
+            Move(move);
         }
     }
     else if(data.op == OPCODE::END_OP){
@@ -244,16 +252,9 @@ MainWindow::~MainWindow() {
 void MainWindow::onPromptClicked()
 {
     if(SurakartaBoard::selected_num == 1){
-        for (unsigned int i = 0; i < BOARDSIZE; ++i) {
-            for (unsigned int j = 0; j < BOARDSIZE; ++j) {
-                SurakartaIllegalMoveReason reason = game->rule_manager_->JudgeMove(SurakartaMove(SurakartaBoard::from,
-                                                                        SurakartaPosition(i, j), game->game_info_->current_player_));
-                if(reason == SurakartaIllegalMoveReason::LEGAL_CAPTURE_MOVE || reason == SurakartaIllegalMoveReason::LEGAL_NON_CAPTURE_MOVE){
-                    (*game->board_)[i][j]->SetHighlight(SurakartaPiece::Highlight::TARGET);
-                    game->board_->scene->update();
-                }
-            }
-        }
+        for (const SurakartaPosition& p : game->State().Targets(SurakartaBoard::from))
+            (*game->board_)[p.x][p.y]->SetHighlight(SurakartaPiece::Highlight::TARGET);
+        game->board_->scene->update();
     }
 }
 
@@ -292,7 +293,7 @@ void MainWindow::on_resigne_clicked()
     sendMessage(OPCODE::RESIGN_OP, "", "", "");
     if(!is_net){
         finishRecord(SurakartaEndReason::RESIGN);
-        endGame(endReason2String(SurakartaEndReason::RESIGN), player2str(ReverseColor(game->game_info_->current_player_)));
+        endGame(endReason2String(SurakartaEndReason::RESIGN), player2str(ReverseColor(game->Info().current_player_)));
     }
 }
 
@@ -347,7 +348,7 @@ void MainWindow::showStep(qsizetype n, bool animate_last)
     game->player = player;
     timer->stop();
     for (qsizetype k = 0; k < n; k++) {
-        game->Move(replayMove(k), true);
+        game->Move(replayMove(k));
         if (!(animate_last && k == n - 1))
             game->FinishAnimation();
     }
@@ -364,7 +365,7 @@ void MainWindow::on_next_clicked()
     }
     if (step >= replay_.size())
         return;
-    game->Move(replayMove(step), true);
+    game->Move(replayMove(step));
     step++;
     updatePlayerInfo();
 }
@@ -384,12 +385,12 @@ void MainWindow::on_jump_clicked()
 
 void MainWindow::onMoveClicked()
 {
-    SurakartaMove move = SurakartaMove(SurakartaBoard::from, SurakartaBoard::to, game->game_info_->current_player_);
+    SurakartaMove move = SurakartaMove(SurakartaBoard::from, SurakartaBoard::to, game->Info().current_player_);
     if(SurakartaBoard::selected_num == 2){
-        Move(move, false);
+        Move(move);
     }
-    if(!is_net && game->game_info_->IsEnd()){
-        finishRecord(game->game_info_->end_reason_);
+    if(!is_net && game->Info().IsEnd()){
+        finishRecord(game->Info().end_reason_);
         endGame("", "");
     }
 }

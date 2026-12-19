@@ -1,6 +1,4 @@
 #include "surakartagame.h"
-#include <fstream>
-#include <iostream>
 #include <algorithm>
 #include <cmath>
 #include <QLineF>
@@ -28,54 +26,24 @@ QPainterPath DrawLine(unsigned int SQUARE_SIZE, unsigned int var)
     return path;
 }
 
-void SurakartaGame::StartGame(std::string file_name) {
-    if (file_name.empty()) {
-        QPen pen;
-        pen.setWidth(2);
-        QBrush brush;
-        brush.setColor(Qt::white);
-        QRectF rect(GAP_SIZE, GAP_SIZE, SIZE - GAP_SIZE * 2, SIZE - GAP_SIZE * 2);
-        board_->scene->addRect(rect, pen, brush);
-        unsigned int SQUARE_SIZE = (SIZE - 2 * GAP_SIZE) / (BOARDSIZE - 1);
-        for (unsigned int var = 1; var < BOARDSIZE / 2; ++var) {
-            QPainterPath path = DrawLine(SQUARE_SIZE, var);
-            board_->scene->addPath(path);
-            board_->paths.push_back(path);
-        }
-        for (unsigned int y = 0; y < BOARDSIZE; y++) {
-            for (unsigned int x = 0; x < BOARDSIZE; x++) {
-                if (y < 2) {
-                    (*board_)[x][y] = std::make_shared<SurakartaPiece>(x, y, PieceColor::BLACK);
-                    board_->scene->addItem((*board_)[x][y].get());
-                } else if (y >= BOARDSIZE - 2) {
-                    (*board_)[x][y] = std::make_shared<SurakartaPiece>(x, y, PieceColor::WHITE);
-                    board_->scene->addItem((*board_)[x][y].get());
-                } else {
-                    (*board_)[x][y] = std::make_shared<SurakartaPiece>(x, y, PieceColor::NONE);
-                    board_->scene->addItem((*board_)[x][y].get());
-                }
-            }
-        }
-        game_info_->Reset();
-    } else {
-        std::ifstream fin(file_name);
-        fin >> (*board_);
-        fin >> (*game_info_);
-        fin.close();
+void SurakartaGame::StartGame() {
+    QPen pen;
+    pen.setWidth(2);
+    QBrush brush;
+    brush.setColor(Qt::white);
+    QRectF rect(GAP_SIZE, GAP_SIZE, SIZE - GAP_SIZE * 2, SIZE - GAP_SIZE * 2);
+    board_->scene->addRect(rect, pen, brush);
+    unsigned int SQUARE_SIZE = (SIZE - 2 * GAP_SIZE) / (BOARDSIZE - 1);
+    for (unsigned int var = 1; var < BOARDSIZE / 2; ++var) {
+        QPainterPath path = DrawLine(SQUARE_SIZE, var);
+        board_->scene->addPath(path);
+        board_->paths.push_back(path);
     }
-    rule_manager_->OnUpdateBoard();
-}
-
-void SurakartaGame::UpdateGameInfo(SurakartaIllegalMoveReason move_reason, SurakartaEndReason end_reason, SurakartaPlayer winner) {
-    if (move_reason == SurakartaIllegalMoveReason::LEGAL_CAPTURE_MOVE) {
-        game_info_->last_captured_round_ = game_info_->num_round_;
-    }
-    if (!IsEndReason(end_reason)) {
-        game_info_->current_player_ = ReverseColor(game_info_->current_player_);
-        game_info_->num_round_++;
-    } else {
-        game_info_->end_reason_ = end_reason;
-        game_info_->winner_ = winner;
+    for (unsigned int y = 0; y < BOARDSIZE; y++) {
+        for (unsigned int x = 0; x < BOARDSIZE; x++) {
+            (*board_)[x][y] = std::make_shared<SurakartaPiece>(x, y, state_.At({x, y}));
+            board_->scene->addItem((*board_)[x][y].get());
+        }
     }
 }
 
@@ -87,54 +55,7 @@ QPointF Centre(SurakartaPosition p) {
     return QPointF(GAP_SIZE + p.x * square, GAP_SIZE + p.y * square);
 }
 
-// Square k of loop `ring`: four lines of BOARDSIZE squares, an arc between consecutive lines
-// (the same order as the rules' loops).
-SurakartaPosition LoopSquare(unsigned int ring, unsigned int k) {
-    const unsigned int n = BOARDSIZE, far = n - 1 - ring, j = k % n;
-    switch (k / n) {
-    case 0:
-        return {ring, j};
-    case 1:
-        return {j, far};
-    case 2:
-        return {far, n - 1 - j};
-    default:
-        return {n - 1 - j, ring};
-    }
-}
-
 }  // namespace
-
-std::vector<SurakartaPosition> SurakartaGame::CaptureRoute(SurakartaPosition from, SurakartaPosition to) const {
-    const unsigned int n = BOARDSIZE, len = 4 * n;
-    const PieceColor own = (*board_)[from.x][from.y]->GetColor();
-    for (unsigned int ring = 1; ring < n / 2; ring++) {
-        for (unsigned int start = 0; start < len; start++) {
-            if (LoopSquare(ring, start) != from)
-                continue;
-            for (const unsigned int step : {1u, len - 1}) {
-                std::vector<SurakartaPosition> route{from};
-                bool arc = false;
-                for (unsigned int i = start, moved = 0; moved < len; moved++) {
-                    if (step == 1 ? i % n == n - 1 : i % n == 0)
-                        arc = true;
-                    i = (i + step) % len;
-                    const SurakartaPosition p = LoopSquare(ring, i);
-                    route.push_back(p);
-                    if (p == from)  // the moving piece has left its square
-                        continue;
-                    const PieceColor color = (*board_)[p.x][p.y]->GetColor();
-                    if (color == PieceColor::NONE)
-                        continue;
-                    if (arc && color != own && p == to)
-                        return route;
-                    break;
-                }
-            }
-        }
-    }
-    return {};
-}
 
 QPainterPath SurakartaGame::RoutePath(const std::vector<SurakartaPosition>& squares) const {
     QPainterPath path(Centre(squares.front()));
@@ -170,36 +91,30 @@ void SurakartaGame::Animate(std::shared_ptr<SurakartaPiece> piece, const QPainte
     animation_->start();
 }
 
-SurakartaMoveResponse SurakartaGame::Move(const SurakartaMove& move, bool is_ai) {
-    (void)is_ai;
+SurakartaMoveResponse SurakartaGame::Move(const SurakartaMove& move) {
     FinishAnimation();  // a move made during an animation: show the previous one at its end
     ClearHighlights();
-    (*board_)[move.from.x][move.from.y]->setSelect(false);
-    (*board_)[move.to.x][move.to.y]->setSelect(false);
+    if (state_.IsInside(move.from))
+        (*board_)[move.from.x][move.from.y]->setSelect(false);
+    if (state_.IsInside(move.to))
+        (*board_)[move.to.x][move.to.y]->setSelect(false);
     SurakartaBoard::selected_num = 0;
-    SurakartaIllegalMoveReason move_reason = rule_manager_->JudgeMove(move);
-    auto [end_reason, winner] = rule_manager_->JudgeEnd(move_reason);
     // The route must be found on the board before the move.
-    const std::vector<SurakartaPosition> route = move_reason == SurakartaIllegalMoveReason::LEGAL_CAPTURE_MOVE
-                                                     ? CaptureRoute(move.from, move.to)
-                                                     : std::vector<SurakartaPosition>{move.from, move.to};
-    UpdateGameInfo(move_reason, end_reason, winner);
-    if (move_reason == SurakartaIllegalMoveReason::LEGAL_NON_CAPTURE_MOVE) {
+    const std::vector<SurakartaPosition> capture = state_.CaptureRoute(move.from, move.to);
+    const SurakartaMoveResponse response = state_.Move(move);
+    if (response.move_reason_ == SurakartaIllegalMoveReason::LEGAL_NON_CAPTURE_MOVE) {
         std::swap((*board_)[move.to.x][move.to.y], (*board_)[move.from.x][move.from.y]);
         (*board_)[move.to.x][move.to.y]->SetPosition(move.to);
         (*board_)[move.from.x][move.from.y]->SetPosition(move.from);
-    } else if (move_reason == SurakartaIllegalMoveReason::LEGAL_CAPTURE_MOVE) {
+        Animate((*board_)[move.to.x][move.to.y], RoutePath({move.from, move.to}));
+    } else if (response.move_reason_ == SurakartaIllegalMoveReason::LEGAL_CAPTURE_MOVE) {
         captured_ = (*board_)[move.to.x][move.to.y];  // stays on the scene until the mover arrives
         (*board_)[move.to.x][move.to.y] = (*board_)[move.from.x][move.from.y];
         (*board_)[move.to.x][move.to.y]->SetPosition(move.to);
         (*board_)[move.from.x][move.from.y] = std::make_shared<SurakartaPiece>(move.from.x, move.from.y, PieceColor::NONE);
         board_->scene->addItem((*board_)[move.from.x][move.from.y].get());
+        Animate((*board_)[move.to.x][move.to.y], RoutePath(capture));
     }
-    if (IsLegalMoveReason(move_reason) && route.size() >= 2)
-        Animate((*board_)[move.to.x][move.to.y], RoutePath(route));
-    rule_manager_->OnUpdateBoard();
-
-    SurakartaMoveResponse response(move_reason, end_reason, winner);
     return response;
 }
 

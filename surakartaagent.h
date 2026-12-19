@@ -1,13 +1,14 @@
 #ifndef SURAKARTAAGENT_H
 #define SURAKARTAAGENT_H
 
-#include <memory>
-#include "surakartaagentbase.h"
+#include "surakartacore.h"
 
-class SurakartaAgent : public SurakartaAgentBase {
+/// Picks a move for the player whose turn it is: a capture if there is one, otherwise a random
+/// legal move.
+class SurakartaAgent {
 public:
-    using SurakartaAgentBase::SurakartaAgentBase;
-    SurakartaMove CalculateMove() override;
+    virtual ~SurakartaAgent() = default;
+    virtual SurakartaMove CalculateMove(const SurakartaState& state);
 };
 
-#endif // SURAKARTAAGENT_H
+#endif  // SURAKARTAAGENT_H

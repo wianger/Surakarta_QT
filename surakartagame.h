@@ -1,51 +1,16 @@
 #ifndef SURAKARTAGAME_H
 #define SURAKARTAGAME_H
 
-#include <surakartarulemanager.h>
+#include "surakartaboard.h"
 #include <QPainterPath>
 #include <QVariantAnimation>
-
-class SurakartaMoveResponse {
-public:
-    SurakartaMoveResponse(SurakartaIllegalMoveReason move_reason)
-        : move_reason_(move_reason), end_reason_(SurakartaEndReason::NONE), winner_(SurakartaPlayer::NONE) {}
-
-    SurakartaMoveResponse(SurakartaIllegalMoveReason move_reason, SurakartaEndReason end_reason, SurakartaPlayer winner)
-        : move_reason_(move_reason), end_reason_(end_reason), winner_(winner) {}
-
-    bool IsLegal() const {
-        return IsLegalMoveReason(move_reason_);
-    }
-
-    bool IsEnd() const {
-        return end_reason_ != SurakartaEndReason::NONE;
-    }
-
-    SurakartaIllegalMoveReason GetMoveReason() const {
-        return move_reason_;
-    }
-
-    SurakartaEndReason GetEndReason() const {
-        return end_reason_;
-    }
-
-    SurakartaPlayer GetWinner() const {
-        return winner_;
-    }
-
-    //    private:
-    SurakartaIllegalMoveReason move_reason_;
-    SurakartaEndReason end_reason_;
-    SurakartaPlayer winner_;
-};
 
 class SurakartaGame: public QObject{
     Q_OBJECT
 public:
     SurakartaGame(QWidget *parent = nullptr)
         :board_(std::make_shared<SurakartaBoard>(parent)),
-        game_info_(std::make_shared<SurakartaGameInfo>()),
-        rule_manager_(std::make_shared<SurakartaRuleManager>(board_, game_info_)),
+        state_(BOARDSIZE, MAX_NO_CAPTURE_ROUND),
         animation_(new QVariantAnimation(this)) {
         animation_->setStartValue(0.0);
         animation_->setEndValue(1.0);
@@ -57,43 +22,26 @@ public:
     }
 
 
-    /**
-     * @brief Start the game. If file_name is empty, the board will be initialized to the initial state. Otherwise, the board will be initialized to the state in the file.
-     */
-    void StartGame(std::string file_name = "");
+    /// Draws the board and the pieces of the opening position.
+    void StartGame();
 
     /**
-     * @brief Update game info, this function should be called after each move.
-     * @param reason SurakartaIllegalMoveReason.
-     */
-    void UpdateGameInfo(SurakartaIllegalMoveReason move_reason, SurakartaEndReason end_reason, SurakartaPlayer winner);
-
-    /**
-     * @brief Move a piece, and update game info.
-     * @param move The move to be made.
+     * @brief Plays a move on the board: judged by the rules, shown with an animation if legal.
      * @return See SurakartaMoveResponse.
      */
-    SurakartaMoveResponse Move(const SurakartaMove& move, bool);
+    SurakartaMoveResponse Move(const SurakartaMove& move);
 
-    std::shared_ptr<SurakartaBoard> GetBoard() const { return board_; }
-    std::shared_ptr<SurakartaGameInfo> GetGameInfo() const { return game_info_; }
-    bool IsEnd() const { return game_info_->IsEnd(); }
-
-    void SetRuleManager(std::shared_ptr<SurakartaRuleManager> rule_manager) {  // For testing.
-        rule_manager_ = rule_manager;
-    }
-    std::shared_ptr<SurakartaRuleManager> GetRuleManager() const { return rule_manager_; }  // For testing
+    /// The game as the rules see it; the board widget only draws it.
+    const SurakartaState& State() const { return state_; }
+    const SurakartaGameInfo& Info() const { return state_.Info(); }
+    bool IsEnd() const { return state_.Info().IsEnd(); }
     void ClearHighlights();
     /// Ends a running move animation: the piece lands on its square, a captured piece disappears.
     void FinishAnimation();
     std::shared_ptr<SurakartaBoard> board_;
-    std::shared_ptr<SurakartaGameInfo> game_info_;
-    std::shared_ptr<SurakartaRuleManager> rule_manager_;
 
 private:
-    /// Squares a capture from `from` to `to` passes through, `from` and `to` included, along the
-    /// loop and direction where `to` is the first piece met after an arc; empty if there is none.
-    std::vector<SurakartaPosition> CaptureRoute(SurakartaPosition from, SurakartaPosition to) const;
+    SurakartaState state_;
     /// The on-screen path through `squares`: straight between neighbours, a 3/4 circle around a
     /// corner where the loop leaves the board.
     QPainterPath RoutePath(const std::vector<SurakartaPosition>& squares) const;

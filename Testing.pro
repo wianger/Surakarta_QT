@@ -20,16 +20,15 @@ SOURCES += \
     surakartaagent.cpp \
     surakartaboard.cpp \
     surakartacommon.cpp \
+    surakartacore.cpp \
     surakartagame.cpp \
-    surakartapiece.cpp \
-    surakartarulemanager.cpp
+    surakartapiece.cpp
 
 HEADERS += \
     ../NetworkLibrary/networkdata.h \
     ../NetworkLibrary/networkserver.h \
     ../NetworkLibrary/networksocket.h \
     GlobalRandomGenerator.h \
-    SurakartaAgentBase.h \
     choose.h \
     login.h \
     mainwindow.h \
@@ -37,9 +36,9 @@ HEADERS += \
     surakartaagent.h \
     surakartaboard.h \
     surakartacommon.h \
+    surakartacore.h \
     surakartagame.h \
-    surakartapiece.h \
-    surakartarulemanager.h
+    surakartapiece.h
 
 FORMS += \
     choose.ui \

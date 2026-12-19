@@ -13,10 +13,6 @@ unsigned int SurakartaBoard::selected_num = 0;
 SurakartaPosition SurakartaBoard::from = SurakartaPosition(-1, -1);
 SurakartaPosition SurakartaBoard::to = SurakartaPosition(-1, -1);
 
-bool SurakartaBoard::IsInside(const SurakartaPosition& position) const {
-    return position.x < BOARDSIZE && position.y < BOARDSIZE;
-}
-
 void SurakartaBoard::mousePressEvent(QMouseEvent *event)
 {
     QPointF pos = mapToScene(event->pos());

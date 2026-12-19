@@ -40,7 +40,9 @@ public:
     void disconnectFromServer();
     void sendMessage(OPCODE, QString, QString, QString);
     void receiveMessage(NetworkData);
-    void Move(SurakartaMove, bool);
+    void Move(SurakartaMove);
+    /// The winner's pieces minus the loser's; 0 without a winner.
+    int netPieces() const;
     /// Ends the record file with the end reason's letter and "#", and closes it.
     void finishRecord(SurakartaEndReason reason);
     void SetNetInfo(QString, QString, QString, QString, QString);

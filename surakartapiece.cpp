@@ -33,11 +33,6 @@ PieceColor SurakartaPiece::GetColor() const { return color_; }
 
 bool SurakartaPiece::GetSelect() const { return is_selected; }
 
-std::ostream& operator<<(std::ostream& os, const SurakartaPiece& piece) {
-    os << piece.color_;
-    return os;
-}
-
 QRectF SurakartaPiece::boundingRect() const
 {
     unsigned int SQUARE_SIZE = (SIZE - 2 * GAP_SIZE) / (BOARDSIZE - 1);

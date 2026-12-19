@@ -3,7 +3,6 @@
 
 #include <QGraphicsEllipseItem>
 #include <QPainter>
-#include <iostream>
 #include <QGraphicsSceneMouseEvent>
 #include <surakartacommon.h>
 
@@ -23,7 +22,6 @@ public:
     SurakartaPosition GetPosition() const;
     PieceColor GetColor() const;
     bool GetSelect() const;
-    friend std::ostream& operator<<(std::ostream& os, const SurakartaPiece& piece);
     QRectF boundingRect() const;
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *);
     void ClearHighlight();
