@@ -1,0 +1,210 @@
+// Server_Team_7's referee, in process, driven by scripted clients over TCP (the course protocol).
+#include <QFile>
+#include <QSignalSpy>
+#include <QTest>
+#include <deque>
+#include <memory>
+#include <random>
+#include "NetworkLibrary/networksocket.h"
+#include "surakartacommon.h"
+#include "surakartaserver.h"
+
+namespace {
+
+QString N(auto value) { return QString::number(static_cast<int>(value)); }
+
+struct Client {
+    std::unique_ptr<NetworkSocket> socket = std::make_unique<NetworkSocket>(new QTcpSocket);  // which it owns
+    QTcpSocket* tcp = socket->base();
+    std::deque<NetworkData> inbox;
+
+    explicit Client(quint16 port) {
+        QObject::connect(socket.get(), &NetworkSocket::receive, [this](NetworkData d) { inbox.push_back(d); });
+        socket->hello("127.0.0.1", port);
+        tcp->waitForConnected(2000);
+    }
+    void Send(OPCODE op, QString a = "", QString b = "", QString c = "") { socket->send(NetworkData(op, a, b, c)); }
+    /// The next message, waiting up to `ms`; an op of 0 if none came.
+    NetworkData Next(int ms = 2000) {
+        (void)QTest::qWaitFor([this] { return !inbox.empty(); }, ms);
+        if (inbox.empty())
+            return NetworkData(OPCODE(0), "", "", "");
+        NetworkData d = inbox.front();
+        inbox.pop_front();
+        return d;
+    }
+    void Ready(QString name, QString color) { Send(OPCODE::READY_OP, name, color, "1"); }
+};
+
+QString Record() {
+    QFile f("record/server/Team_7.txt");
+    return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+}
+
+}  // namespace
+
+class TestServer : public QObject {
+    Q_OBJECT
+    std::unique_ptr<SurakartaServer> server_;
+    quint16 port_ = 0;
+
+    /// Two clients, A Black and B White, with the game started.
+    std::pair<std::unique_ptr<Client>, std::unique_ptr<Client>> Game() {
+        auto a = std::make_unique<Client>(port_), b = std::make_unique<Client>(port_);
+        a->Ready("A", "BLACK");
+        b->Ready("B", "WHITE");
+        a->Next();
+        b->Next();
+        return {std::move(a), std::move(b)};
+    }
+
+private slots:
+    void init() {
+        server_ = std::make_unique<SurakartaServer>(SurakartaServer::Options{6, 40, 500, false});
+        QVERIFY(server_->Listen(0, QHostAddress::LocalHost));
+        port_ = server_->Port();
+    }
+    void cleanup() { server_.reset(); }
+
+    void rejections() {
+        Client a(port_), b(port_);
+        for (auto [name, color, room] : {std::tuple{"bad name", "BLACK", "1"}, {"A", "RED", "1"}, {"A", "BLACK", "256"}}) {
+            a.Send(OPCODE::READY_OP, name, color, room);
+            QCOMPARE(a.Next().op, OPCODE::REJECT_OP);
+        }
+        a.Ready("A", "BLACK");
+        b.Ready("B", "BLACK");  // the colour is taken
+        const NetworkData d = b.Next();
+        QCOMPARE(d.op, OPCODE::REJECT_OP);
+        QCOMPARE(d.data1, QString("B"));
+        b.Ready("B", "");  // an empty colour: the other one
+        const NetworkData ra = a.Next(), rb = b.Next();
+        QCOMPARE(ra.data1 + ra.data2 + rb.data1 + rb.data2, QString("BBLACKAWHITE"));
+        Client c(port_);
+        c.Ready("C", "");  // a game is on
+        QCOMPARE(c.Next().op, OPCODE::REJECT_OP);
+    }
+
+    void illegalAndOutOfTurn() {
+        {
+            auto [a, b] = Game();
+            a->Send(OPCODE::MOVE_OP, "A2", "A4");  // not a neighbour
+            NetworkData d = b->Next();
+            QCOMPARE(d.op, OPCODE::MOVE_OP);
+            QCOMPARE(d.data3, QString("998244353"));  // END_OP follows
+            d = b->Next();
+            QCOMPARE(d.op, OPCODE::END_OP);
+            QCOMPARE(d.data1 + " " + d.data2 + " " + d.data3,
+                     N(SurakartaIllegalMoveReason::ILLIGAL_NON_CAPTURE_MOVE) + " " + N(SurakartaEndReason::ILLIGAL_MOVE) + " 1");
+            QCOMPARE(a->Next().op, OPCODE::END_OP);
+            QCOMPARE(Record(), QString("A2-A4 I#"));
+        }
+        {
+            auto [a, b] = Game();
+            b->Send(OPCODE::MOVE_OP, "A5", "A4");  // White first: White loses
+            a->Next();
+            const NetworkData d = a->Next();
+            QCOMPARE(d.data1, N(SurakartaIllegalMoveReason::NOT_PLAYER_TURN));
+            QCOMPARE(d.data3, QString("0"));
+        }
+        {
+            auto [a, b] = Game();
+            a->Send(OPCODE::MOVE_OP, "", "Z99");  // garbage: off the board, not a crash
+            b->Next();
+            QCOMPARE(b->Next().data1, N(SurakartaIllegalMoveReason::OUT_OF_BOARD));
+        }
+    }
+
+    void resignTimeoutLeave() {
+        {
+            auto [a, b] = Game();
+            b->Send(OPCODE::RESIGN_OP);  // not White's turn: ignored
+            QCOMPARE(a->Next(300).op, OPCODE(0));
+            a->Send(OPCODE::RESIGN_OP);
+            const NetworkData d = b->Next();
+            QCOMPARE(d.data2 + d.data3, N(SurakartaEndReason::RESIGN) + "1");
+            QCOMPARE(Record(), QString("R#"));
+        }
+        {
+            auto [a, b] = Game();
+            a->Send(OPCODE::MOVE_OP, "A2", "A3");
+            b->Next();
+            QElapsedTimer t;
+            t.start();
+            const NetworkData d = a->Next(2000);  // White does not answer within 0.5 s
+            QCOMPARE(d.data2 + d.data3, N(SurakartaEndReason::TIMEOUT) + "0");
+            QVERIFY(t.elapsed() > 400);
+            QCOMPARE(Record(), QString("A2-A3 T#"));
+        }
+        {
+            auto [a, b] = Game();
+            b->Send(OPCODE::LEAVE_OP, "B");  // leaving during a game is resigning
+            const NetworkData d = a->Next();
+            QCOMPARE(d.data2 + d.data3, N(SurakartaEndReason::RESIGN) + "0");
+        }
+    }
+
+    void chat() {
+        auto [a, b] = Game();
+        a->Send(OPCODE::CHAT_OP, "A", "hello");
+        QCOMPARE(b->Next().data2, QString("hello"));
+    }
+
+    // Whole games of random legal moves: forwarded as sent, END_OP as the rules say, the record as
+    // the clients would write it; then READY_OP again for the next game on the same connections.
+    void games() {
+        std::mt19937 rng(9);
+        auto [a, b] = Game();
+        for (int g = 0; g < 5; g++) {
+            if (g) {
+                a->Ready("A", "BLACK");
+                b->Ready("B", "WHITE");
+                a->Next();
+                b->Next();
+            }
+            SurakartaState s(6, 40);
+            QString record;
+            Client* side[2] = {a.get(), b.get()};
+            while (true) {
+                const auto moves = s.LegalMoves();
+                SurakartaMove m = moves[rng() % moves.size()];
+                for (const auto& x : moves)
+                    if (s.At(x.to) != PieceColor::NONE && rng() % 2) {
+                        m = x;
+                        break;
+                    }
+                Client* me = side[int(s.Info().current_player_)];
+                Client* other = side[1 - int(s.Info().current_player_)];
+                me->Send(OPCODE::MOVE_OP, PositionToString(m.from), PositionToString(m.to));
+                record += PositionToString(m.from) + "-" + PositionToString(m.to) + " ";
+                const auto r = s.Move(m);
+                const NetworkData d = other->Next();
+                QCOMPARE(d.data1 + d.data2, PositionToString(m.from) + PositionToString(m.to));
+                if (!r.IsEnd())
+                    continue;
+                const NetworkData end = a->Next();
+                b->Next();
+                QCOMPARE(end.data2 + end.data3, N(r.end_reason_) + N(r.winner_));
+                QCOMPARE(Record(), record + QChar(EndReasonLetter(r.end_reason_)) + "#");
+                break;
+            }
+        }
+    }
+
+    void quitsWhenEveryoneLeft() {
+        server_ = std::make_unique<SurakartaServer>(SurakartaServer::Options{6, 40, 500, true});
+        QVERIFY(server_->Listen(0, QHostAddress::LocalHost));
+        port_ = server_->Port();
+        QSignalSpy finished(server_.get(), &SurakartaServer::finished);
+        {
+            auto [a, b] = Game();
+            a->Send(OPCODE::RESIGN_OP);
+            a->Next();
+            b->Next();
+        }
+        QVERIFY(finished.wait(2000));
+    }
+};
+
+QTEST_GUILESS_MAIN(TestServer)
+#include "tst_server.moc"

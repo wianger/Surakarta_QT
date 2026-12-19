@@ -1,0 +1,206 @@
+// The rules, the game state and the AI: surakarta_core, no window or network.
+#include <QTest>
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <random>
+#include "surakartaagent.h"
+#include "surakartacommon.h"
+
+namespace {
+
+using Reason = SurakartaIllegalMoveReason;
+
+SurakartaMove M(unsigned fx, unsigned fy, unsigned tx, unsigned ty, PieceColor p) { return SurakartaMove({fx, fy}, {tx, ty}, p); }
+
+// A random legal move, a capture half of the time when there is one (so games end).
+SurakartaMove RandomMove(const SurakartaState& s, std::mt19937& rng) {
+    const auto moves = s.LegalMoves();
+    std::vector<SurakartaMove> captures;
+    for (const auto& m : moves)
+        if (s.At(m.to) != PieceColor::NONE)
+            captures.push_back(m);
+    if (!captures.empty() && rng() % 2)
+        return captures[rng() % captures.size()];
+    return moves[rng() % moves.size()];
+}
+
+// Squares a and b are next to each other on a line, or the two ends of a corner arc.
+bool Adjacent(SurakartaPosition a, SurakartaPosition b, unsigned n) {
+    const int dx = std::abs(int(a.x) - int(b.x)), dy = std::abs(int(a.y) - int(b.y));
+    if (dx + dy == 1)
+        return true;
+    auto edge = [n](unsigned v) { return v == 0 || v == n - 1; };
+    // an arc joins (r, e) and (e, r) around the corner (e, e), e on the edge, r on loop r
+    const bool corner_x = edge(a.x) && edge(b.y), corner_y = edge(a.y) && edge(b.x);
+    const auto ring = [n](unsigned v, unsigned e) { return e == 0 ? v : n - 1 - v; };
+    return (corner_x && ring(a.y, b.y) == ring(b.x, a.x)) || (corner_y && ring(a.x, b.x) == ring(b.y, a.y));
+}
+
+}  // namespace
+
+class TestCore : public QObject {
+    Q_OBJECT
+private slots:
+    void opening() {
+        for (unsigned n : {4u, 6u, 8u, 10u}) {
+            const SurakartaState s(n, 40);
+            QCOMPARE(s.Count(PieceColor::BLACK), 2 * n);
+            QCOMPARE(s.Count(PieceColor::WHITE), 2 * n);
+            QCOMPARE(s.At({0, 0}), PieceColor::BLACK);  // A1 is Black's corner
+            QCOMPARE(s.At({n - 1, n - 1}), PieceColor::WHITE);
+            QCOMPARE(s.Info().current_player_, PieceColor::BLACK);
+            QCOMPARE(s.MovesPlayed(), 0u);
+        }
+    }
+
+    void moveReasons() {
+        const SurakartaState s(6, 40);
+        const auto B = PieceColor::BLACK, W = PieceColor::WHITE;
+        QCOMPARE(s.JudgeMove(M(0, 1, 0, 2, B)), Reason::LEGAL_NON_CAPTURE_MOVE);
+        QCOMPARE(s.JudgeMove(M(0, 1, 1, 2, B)), Reason::LEGAL_NON_CAPTURE_MOVE);  // diagonal
+        QCOMPARE(s.JudgeMove(M(0, 1, 0, 3, B)), Reason::ILLIGAL_NON_CAPTURE_MOVE);
+        QCOMPARE(s.JudgeMove(M(0, 0, 1, 0, B)), Reason::ILLIGAL_NON_CAPTURE_MOVE);  // own piece
+        QCOMPARE(s.JudgeMove(M(0, 1, 0, 6, B)), Reason::OUT_OF_BOARD);
+        QCOMPARE(s.JudgeMove(M(0, 2, 0, 3, B)), Reason::NOT_PIECE);
+        QCOMPARE(s.JudgeMove(M(0, 4, 0, 3, B)), Reason::NOT_PLAYER_PIECE);
+        QCOMPARE(s.JudgeMove(M(0, 4, 0, 3, W)), Reason::NOT_PLAYER_TURN);
+        QCOMPARE(s.JudgeMove(M(1, 1, 1, 4, B)), Reason::ILLIGAL_CAPTURE_MOVE);  // no arc on the way
+    }
+
+    // Every judgement agrees with the legal move list, and every capture has a route along the
+    // loops through at least one arc, from the piece to the captured one.
+    void judgementsAgree() {
+        std::mt19937 rng(1);
+        for (unsigned n : {6u, 8u, 10u})
+            for (int g = 0; g < 8; g++) {
+                SurakartaState s(n, 40);
+                while (!s.Info().IsEnd()) {
+                    const auto moves = s.LegalMoves();
+                    for (unsigned a = 0; a < n * n; a++)
+                        for (unsigned b = 0; b < n * n; b++) {
+                            const SurakartaMove m({a / n, a % n}, {b / n, b % n}, s.Info().current_player_);
+                            const Reason r = s.JudgeMove(m);
+                            const bool listed = std::any_of(moves.begin(), moves.end(), [&](const SurakartaMove& x) {
+                                return x.from == m.from && x.to == m.to;
+                            });
+                            QCOMPARE(IsLegalMoveReason(r), listed);
+                            if (s.At(m.from) != s.Info().current_player_)
+                                continue;  // routes are found for either colour; the rules ask for the mover's
+                            const auto route = s.CaptureRoute(m.from, m.to);
+                            QCOMPARE(!route.empty(), r == Reason::LEGAL_CAPTURE_MOVE);
+                            if (route.empty())
+                                continue;
+                            QVERIFY(route.front() == m.from && route.back() == m.to);
+                            bool arc = false;
+                            for (std::size_t k = 1; k < route.size(); k++) {
+                                QVERIFY(Adjacent(route[k - 1], route[k], n));
+                                const int dx = std::abs(int(route[k].x) - int(route[k - 1].x));
+                                const int dy = std::abs(int(route[k].y) - int(route[k - 1].y));
+                                arc = arc || dx + dy != 1;
+                            }
+                            QVERIFY(arc);
+                        }
+                    s.Move(RandomMove(s, rng));
+                }
+            }
+    }
+
+    // The judgements of 30 fixed random games, as checked against the original rule manager
+    // (all from/to pairs of 9351 positions agreed): any change in the rules shows up here.
+    void judgementsUnchanged() {
+        std::mt19937 rng(2024);
+        std::uint64_t hash = 1469598103934665603ull;  // FNV-1a
+        for (unsigned n : {6u, 8u, 10u})
+            for (int g = 0; g < 10; g++) {
+                SurakartaState s(n, 40);
+                while (!s.Info().IsEnd()) {
+                    for (unsigned a = 0; a < n * n; a++)
+                        for (unsigned b = 0; b < n * n; b++) {
+                            const SurakartaMove m({a / n, a % n}, {b / n, b % n}, s.Info().current_player_);
+                            hash = (hash ^ static_cast<unsigned>(s.JudgeMove(m))) * 1099511628211ull;
+                        }
+                    const auto r = s.Move(RandomMove(s, rng));
+                    hash = (hash ^ (static_cast<unsigned>(r.end_reason_) * 16 + static_cast<unsigned>(r.winner_))) * 1099511628211ull;
+                }
+            }
+        QCOMPARE(hash, std::uint64_t(9104286834621261468ull));
+    }
+
+    void endings() {
+        {   // a quiet move at the limit ends the game; equal pieces: no winner
+            SurakartaState s(6, 3);
+            QCOMPARE(s.Move(M(0, 1, 0, 2, PieceColor::BLACK)).end_reason_, SurakartaEndReason::NONE);
+            QCOMPARE(s.Move(M(0, 4, 0, 3, PieceColor::WHITE)).end_reason_, SurakartaEndReason::NONE);
+            const auto r = s.Move(M(1, 1, 1, 2, PieceColor::BLACK));
+            QCOMPARE(r.end_reason_, SurakartaEndReason::STALEMATE);
+            QCOMPARE(r.winner_, PieceColor::NONE);
+            QCOMPARE(s.MovesPlayed(), 3u);
+            QCOMPARE(s.Move(M(1, 4, 1, 3, PieceColor::WHITE)).move_reason_, Reason::GAME_ALREADY_END);
+        }
+        {   // an illegal move loses and leaves the board as it was
+            SurakartaState s(6, 40);
+            const auto r = s.Move(M(0, 1, 0, 3, PieceColor::BLACK));
+            QCOMPARE(r.end_reason_, SurakartaEndReason::ILLIGAL_MOVE);
+            QCOMPARE(r.winner_, PieceColor::WHITE);
+            QCOMPARE(s.At({0, 1}), PieceColor::BLACK);
+            QCOMPARE(s.MovesPlayed(), 1u);
+        }
+        {   // a move out of turn: the one who moved loses
+            SurakartaState s(6, 40);
+            QCOMPARE(s.Move(M(0, 4, 0, 3, PieceColor::WHITE)).winner_, PieceColor::BLACK);
+        }
+        {   // resignation and timeout come from outside the board
+            SurakartaState s(6, 40);
+            s.Move(M(0, 1, 0, 2, PieceColor::BLACK));
+            s.End(SurakartaEndReason::RESIGN, PieceColor::BLACK);
+            QCOMPARE(s.MovesPlayed(), 1u);
+            QVERIFY(s.LegalMoves().empty());
+        }
+    }
+
+    void coordinates() {
+        for (unsigned n : {6u, 10u})
+            for (unsigned x = 0; x < n; x++)
+                for (unsigned y = 0; y < n; y++)
+                    QCOMPARE(StringToPosition(PositionToString({x, y})), SurakartaPosition(x, y));
+        QCOMPARE(PositionToString({0, 0}), QString("A1"));
+        QCOMPARE(PositionToString({5, 5}), QString("F6"));
+        QCOMPARE(PositionToString({9, 9}), QString("J10"));
+        for (const char* bad : {"", "A", "1A", "A0", "a1", "A1x", "-1"})  // all off the board
+            QVERIFY(StringToPosition(bad).x > 100);
+        QCOMPARE(EndReasonLetter(SurakartaEndReason::CHECKMATE), 'C');
+    }
+
+    // The AI only plays legal moves, keeps to its time, and beats a player that captures when
+    // it can and otherwise moves at random.
+    void agent() {
+        using namespace std::chrono;
+        SurakartaAgent agent(milliseconds(30));
+        std::mt19937 rng(3);
+        int wins = 0;
+        double longest = 0;
+        for (int g = 0; g < 6; g++) {
+            SurakartaState s(6, 40);
+            const PieceColor me = g % 2 ? PieceColor::WHITE : PieceColor::BLACK;
+            while (!s.Info().IsEnd()) {
+                SurakartaMove m;
+                if (s.Info().current_player_ == me) {
+                    const auto start = steady_clock::now();
+                    m = agent.CalculateMove(s);
+                    longest = std::max(longest, duration<double, std::milli>(steady_clock::now() - start).count());
+                    QVERIFY(IsLegalMoveReason(s.JudgeMove(m)));
+                } else {
+                    m = RandomMove(s, rng);
+                }
+                s.Move(m);
+            }
+            wins += s.Info().winner_ == me;
+        }
+        QVERIFY2(longest < 40, qPrintable(QString("a move took %1 ms").arg(longest)));
+        QVERIFY(wins >= 5);
+    }
+};
+
+QTEST_APPLESS_MAIN(TestCore)
+#include "tst_core.moc"

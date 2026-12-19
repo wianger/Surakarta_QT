@@ -57,6 +57,11 @@ public:
     /// Online the server keeps time: no local countdown until READY_OP.
     void SetNet(bool t) { is_net = t; think_ms_ = t ? kOnlineThinkMs : kLocalThinkMs; if (t) timer->stop(); }
     void play();
+    /// The game as the rules see it.
+    const SurakartaState& State() const { return game->State(); }
+    /// Thinking time per AI move from now on, and whether a search is running.
+    void SetThinkTime(int ms) { think_ms_ = ms; }
+    bool Thinking() const { return thinking_; }
 
 private:
     Ui::MainWindow *ui;
