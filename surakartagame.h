@@ -5,6 +5,8 @@
 #include <QVariantAnimation>
 #include "surakartaboard.h"
 
+/// One game in the window: the rules' state (SurakartaState) and the board widget that draws
+/// it, kept in step; legal moves are animated, captures along their loop and arcs.
 class SurakartaGame : public QObject {
     Q_OBJECT
    public:

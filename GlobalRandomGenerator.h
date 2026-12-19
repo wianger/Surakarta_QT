@@ -4,6 +4,8 @@
 #include <iostream>
 #include <random>
 
+/// The course's shared random generator: seeded from the CUSTOM_SEED environment variable when it
+/// is set (to replay a game), otherwise from std::random_device.
 class GlobalRandomGenerator {
    public:
     static std::mt19937& getInstance() {
