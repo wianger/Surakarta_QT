@@ -1,0 +1,218 @@
+// GameController, what the window shows and does: clicks, local games, the record and its
+// replay, the settlement, the AI on its worker thread, and online games through the referee.
+#include <QClipboard>
+#include <QFile>
+#include <QGuiApplication>
+#include <QRegularExpression>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <memory>
+#include <random>
+#include "gamecontroller.h"
+#include "surakartaserver.h"
+
+namespace {
+
+QString Read(const QString& path) {
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+}
+
+QString Cells(const GameController& g) {
+    QString s;
+    for (const QVariant& v : g.cells())
+        s += QString::number(v.toInt());
+    return s;
+}
+
+// Plays a move the way a player does: the piece, then its target.
+void Click(GameController& g, const SurakartaMove& m) {
+    g.clickSquare(m.from.x, m.from.y);
+    g.clickSquare(m.to.x, m.to.y);
+}
+
+SurakartaMove RandomMove(const SurakartaState& s, std::mt19937& rng) {
+    const auto moves = s.LegalMoves();
+    for (const auto& m : moves)
+        if (s.At(m.to) != PieceColor::NONE && rng() % 2)
+            return m;
+    return moves[rng() % moves.size()];
+}
+
+}  // namespace
+
+class TestController : public QObject {
+    Q_OBJECT
+    QTemporaryDir dir_;
+    QString Record() const { return Read(dir_.filePath("record/client/Team_7.txt")); }
+
+   private slots:
+    void settingsChecked() {
+        GameController g(dir_.path(), nullptr);
+        for (int size : {0, 2, 5, 12})
+            QVERIFY(!g.startLocal(size, 3, 40).isEmpty());
+        QVERIFY(!g.startLocal(6, 0, 40).isEmpty());
+        QVERIFY(!g.startOnline("127.0.0.1", 10086, "a b", "", "1").isEmpty());
+        QVERIFY(!g.startOnline("127.0.0.1", 10086, "A", "RED", "1").isEmpty());
+        QVERIFY(!g.startOnline("127.0.0.1", 10086, "A", "", "256").isEmpty());
+        QVERIFY(!g.startOnline("127.0.0.1", 0, "A", "", "1").isEmpty());
+        QCOMPARE(g.mode(), int(GameController::Idle));
+        QVERIFY(g.startLocal(8, 3, 40).isEmpty());
+        QCOMPARE(g.boardSize(), 8);
+    }
+
+    // Only legal moves can be clicked: a misclick changes or clears the selection, never loses.
+    void misclicks() {
+        GameController g(dir_.path(), nullptr);
+        g.startLocal(6, 30, 40);
+        g.clickSquare(0, 2);  // an empty square
+        QCOMPARE(g.selected(), -1);
+        g.clickSquare(0, 4);  // White's piece in Black's turn
+        QCOMPARE(g.selected(), -1);
+        g.clickSquare(0, 1);  // Black's piece
+        QCOMPARE(g.selected(), 1 * 6 + 0);
+        QVERIFY(!g.targets().isEmpty());
+        g.clickSquare(3, 3);  // not one of its targets
+        QCOMPARE(g.selected(), -1);
+        g.clickSquare(1, 1);
+        g.clickSquare(2, 1);  // another of our pieces: selects it instead
+        QCOMPARE(g.selected(), 1 * 6 + 2);
+        QVERIFY(g.playing());
+        QCOMPARE(g.State()->Info().num_round_, 1u);
+        QSignalSpy moved(&g, &GameController::moved);
+        g.clickSquare(2, 2);  // a target
+        QCOMPARE(moved.count(), 1);
+        QCOMPARE(g.State()->Info().num_round_, 2u);
+        QCOMPARE(g.turn(), QString("WHITE"));
+        QCOMPARE(g.lastMove(), QVariantList({1 * 6 + 2, 2 * 6 + 2}));
+    }
+
+    // A whole game by clicks: the record in the course's format, the settlement; replay only
+    // after the game, forwards and by jumps, matching every position.
+    void gameRecordReplay() {
+        GameController g(dir_.path(), nullptr);
+        QSignalSpy over(&g, &GameController::gameOver), notices(&g, &GameController::notice);
+        g.startLocal(6, 30, 40);
+        std::mt19937 rng(5);
+        QStringList positions{Cells(g)};
+        Click(g, RandomMove(*g.State(), rng));
+        positions << Cells(g);
+        QVERIFY(!g.startReplay());  // not during a game
+        QCOMPARE(notices.count(), 1);
+        while (g.playing()) {
+            Click(g, RandomMove(*g.State(), rng));
+            positions << Cells(g);
+        }
+        const int played = positions.size() - 1;
+        QCOMPARE(over.count(), 1);
+        const QString record = Record();
+        QVERIFY(QRegularExpression("^([A-F][1-6]-[A-F][1-6] )+[SCRTI]#$").match(record).hasMatch());
+        QCOMPARE(record.count('-'), played);
+        QVERIFY(g.result().contains("Moves: " + QString::number(played)));
+        QCOMPARE(QGuiApplication::clipboard()->text(), g.result());
+
+        QVERIFY(g.startReplay());
+        QCOMPARE(g.replayLength(), played);
+        QCOMPARE(Cells(g), positions[0]);
+        for (int k = 1; k <= played; k++) {
+            g.replayGo(k);
+            QCOMPARE(Cells(g), positions[k]);
+        }
+        for (int k : {played / 2, 0, played, played + 3}) {
+            g.replayGo(k);
+            QCOMPARE(Cells(g), positions[std::min(k, played)]);
+        }
+        g.clickSquare(0, 1);  // the replay's board does not play
+        QCOMPARE(g.selected(), -1);
+    }
+
+    void resignAndTimeout() {
+        GameController g(dir_.path(), nullptr);
+        g.startLocal(6, 30, 40);
+        Click(g, SurakartaMove({0, 1}, {0, 2}, PieceColor::BLACK));
+        g.resign();  // White resigns
+        QVERIFY(g.result().contains("RESIGN") && g.result().contains("Winner: BLACK") && g.result().contains("Moves: 1"));
+        g.startLocal(6, 1, 40);
+        QSignalSpy over(&g, &GameController::gameOver);
+        QVERIFY(over.wait(3000));
+        QVERIFY(g.result().contains("TIMEOUT") && g.result().contains("Winner: WHITE"));
+        QCOMPARE(Record(), QString("T#"));
+    }
+
+    // The AI thinks on a worker thread and plays both sides locally; a result that comes after
+    // the AI was turned off is dropped.
+    void ai() {
+        GameController g(dir_.path(), nullptr);
+        g.startLocal(6, 30, 40);
+        g.SetThinkTime(10);
+        g.setAi(true);
+        QTRY_VERIFY_WITH_TIMEOUT(g.State()->Info().num_round_ >= 5 || !g.playing(), 10000);
+        g.setAi(false);
+        QTRY_VERIFY(!g.thinking());
+        const unsigned int round = g.State()->Info().num_round_;
+        QTest::qWait(300);
+        QCOMPARE(g.State()->Info().num_round_, round);
+
+        g.startLocal(6, 30, 40);
+        g.SetThinkTime(300);
+        g.setAi(true);
+        QVERIFY(g.thinking());
+        g.clickSquare(0, 1);  // clicks are off while the AI plays
+        QCOMPARE(g.selected(), -1);
+        g.setAi(false);
+        QTRY_VERIFY(!g.thinking());
+        QCOMPARE(g.State()->Info().num_round_, 1u);  // the late move was dropped
+    }
+
+    // Online: the window's side by the AI against a session that plays random moves; the records
+    // of the window and the server are the same. Then a rejection and a lost server.
+    void online() {
+        SurakartaServer server(SurakartaServer::Options{6, 40, 3000, false});
+        QVERIFY(server.Listen(0, QHostAddress::LocalHost));
+        QTemporaryDir other_dir;
+        OnlineSession other(other_dir.path());
+        std::mt19937 rng(8);
+        connect(&other, &OnlineSession::started, &other, [&] {
+            if (other.MyTurn())
+                other.Play(RandomMove(*other.State(), rng));
+        });
+        connect(&other, &OnlineSession::moved, &other, [&](const SurakartaMove&, bool mine) {
+            if (!mine && other.MyTurn())
+                other.Play(RandomMove(*other.State(), rng));
+        });
+        GameController g(dir_.path(), nullptr);
+        QSignalSpy over(&g, &GameController::gameOver), notices(&g, &GameController::notice);
+        QVERIFY(g.startOnline("127.0.0.1", server.Port(), "A", "WHITE", "1").isEmpty());
+        other.Connect("127.0.0.1", server.Port(), "B", "BLACK");
+        QTRY_VERIFY(g.playing());
+        QCOMPARE(g.status(), QString("The opponent's move"));
+        g.SetThinkTime(20);
+        g.setAi(true);
+        QVERIFY(over.wait(20000));
+        QCOMPARE(Record(), Read("record/server/Team_7.txt"));
+        QVERIFY(g.messages().join('\n').contains("-> MOVE_OP"));
+
+        GameController third(other_dir.path(), nullptr);
+        QSignalSpy third_notices(&third, &GameController::notice);
+        other.Ready();
+        third.startOnline("127.0.0.1", server.Port(), "C", "BLACK", "1");  // the colour is taken
+        QVERIFY(third_notices.wait(2000));
+        QCOMPARE(third.mode(), int(GameController::Idle));
+    }
+
+    void serverGone() {
+        auto server = std::make_unique<SurakartaServer>(SurakartaServer::Options{6, 40, 3000, false});
+        QVERIFY(server->Listen(0, QHostAddress::LocalHost));
+        GameController g(dir_.path(), nullptr);
+        QSignalSpy notices(&g, &GameController::notice);
+        g.startOnline("127.0.0.1", server->Port(), "A", "", "1");
+        QTRY_VERIFY(g.messages().join('\n').contains("-> READY_OP"));
+        server.reset();
+        QVERIFY(notices.wait(3000));
+        QCOMPARE(g.mode(), int(GameController::Idle));
+    }
+};
+
+QTEST_MAIN(TestController)
+#include "tst_controller.moc"

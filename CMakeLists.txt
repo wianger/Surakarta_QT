@@ -6,8 +6,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)  # no C++ modules here; the scan adds flags clang-tidy rejects
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Network Widgets Concurrent)
-qt_standard_project_setup()  # moc and uic run on their own
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Network Concurrent Quick QuickControls2)
+qt_standard_project_setup(REQUIRES 6.5)  # moc runs on its own; QML modules under /qt/qml
 
 if(MSVC)
     add_compile_options(/W4)
@@ -38,18 +38,17 @@ add_library(protocol STATIC
     onlinesession.cpp onlinesession.h)
 target_link_libraries(protocol PUBLIC surakarta_core network)
 
-# The game with a window: local play, online play, replay.
-add_library(surakarta_gui STATIC
-    choose.cpp choose.h choose.ui
-    login.cpp login.h login.ui
-    settings.cpp settings.h settings.ui
-    mainwindow.cpp mainwindow.h mainwindow.ui
-    surakartaboard.cpp surakartaboard.h
-    surakartagame.cpp surakartagame.h
-    surakartapiece.cpp surakartapiece.h)
-target_link_libraries(surakarta_gui PUBLIC protocol Qt6::Widgets Qt6::Concurrent)
+# The game with a window (Qt Quick): local play, online play, replay. GameController drives the
+# QML in qml/; the library is shared with the tests.
+qt_add_library(surakarta_app STATIC)
+qt_add_qml_module(surakarta_app
+    URI Surakarta
+    VERSION 1.0
+    QML_FILES qml/Main.qml qml/Board.qml qml/StartPanel.qml
+    SOURCES gamecontroller.cpp gamecontroller.h)
+target_link_libraries(surakarta_app PUBLIC protocol Qt6::Quick Qt6::Concurrent)
 qt_add_executable(Surakarta WIN32 main.cpp)
-target_link_libraries(Surakarta PRIVATE surakarta_gui)
+target_link_libraries(Surakarta PRIVATE surakarta_app surakarta_appplugin Qt6::QuickControls2)
 
 # The course's test programs: no window. "Server_Team_7 port", "Client_Team_7 ip port color".
 add_library(server_lib STATIC surakartaserver.cpp surakartaserver.h)

@@ -93,10 +93,6 @@ void SurakartaServer::Receive(QTcpSocket* socket, const NetworkData& data) {
         case OPCODE::LEAVE_OP:
             socket->disconnectFromHost();  // Leave() follows when the connection closes
             break;
-        case OPCODE::CHAT_OP:
-            if (Player* other = Opponent(*player); other && player->ready)
-                Send(other->socket, data);
-            break;
         default:
             break;
     }

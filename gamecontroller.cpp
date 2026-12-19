@@ -1,0 +1,458 @@
+#include "gamecontroller.h"
+#include <QClipboard>
+#include <QFile>
+#include <QFutureWatcher>
+#include <QGuiApplication>
+#include <QLineF>
+#include <QPainterPath>
+#include <QRegularExpression>
+#include <QtConcurrent/QtConcurrentRun>
+#include <algorithm>
+#include <cmath>
+
+namespace {
+
+int Index(SurakartaPosition p, unsigned int n) {
+    return static_cast<int>(p.y * n + p.x);
+}
+
+}  // namespace
+
+GameController::GameController(QObject* parent) : GameController(".", parent) {}
+
+GameController::GameController(const QString& folder, QObject* parent)
+    : QObject(parent), folder_(folder), record_("client", folder), session_(new OnlineSession(folder, this)) {
+    clock_.setInterval(1000);
+    connect(&clock_, &QTimer::timeout, this, &GameController::Tick);
+    connect(session_, &OnlineSession::message, this, [this](bool sent, const NetworkData& d) {
+        QString text = QString(sent ? "-> " : "<- ") + OpName(d.op);
+        for (const QString& field : {d.data1, d.data2, d.data3})
+            if (!field.isEmpty())
+                text += " " + field;
+        Note(text);
+    });
+    connect(session_, &OnlineSession::started, this, [this] {
+        state_ = *session_->State();
+        selected_ = -1;
+        last_.reset();
+        result_.clear();
+        game_id_++;
+        Note("Game against " + (session_->Opponent().isEmpty() ? QString("an unnamed player") : session_->Opponent()) +
+             ", playing " + player2str(session_->Side()));
+        StartClock();
+        emit changed();
+        if (ai_on_)
+            Think();
+    });
+    connect(session_, &OnlineSession::moved, this, [this](const SurakartaMove& move, bool mine) {
+        const SurakartaState before = *state_;
+        state_ = *session_->State();
+        const PieceColor taken = before.At(move.to);
+        Show(move, taken == PieceColor::NONE ? -1 : static_cast<int>(taken), before);
+        StartClock();
+        emit changed();
+        if (!mine && ai_on_)
+            Think();
+    });
+    connect(session_, &OnlineSession::ended, this, [this](SurakartaEndReason reason, SurakartaPlayer winner) {
+        state_ = *session_->State();
+        Finish(reason, winner);
+    });
+    connect(session_, &OnlineSession::rejected, this, [this](const QString& reason) {
+        session_->Leave();
+        mode_ = Idle;
+        clock_.stop();
+        emit changed();
+        emit notice("The server rejected the game" + (reason.isEmpty() ? QString(".") : ": " + reason));
+    });
+    connect(session_, &OnlineSession::failed, this, [this](const QString& error) {
+        mode_ = Idle;
+        clock_.stop();
+        Note("Connection: " + error);
+        emit changed();
+        emit notice("Connection: " + error);
+    });
+}
+
+QVariantList GameController::cells() const {
+    QVariantList list;
+    if (!state_)
+        return list;
+    const unsigned int n = state_->Size();
+    for (unsigned int y = 0; y < n; y++)
+        for (unsigned int x = 0; x < n; x++)
+            list.append(static_cast<int>(state_->At({x, y})));
+    return list;
+}
+
+QVariantList GameController::targets() const {
+    QVariantList list;
+    if (selected_ < 0 || !state_)
+        return list;
+    const unsigned int n = state_->Size();
+    for (const SurakartaPosition& p : state_->Targets({selected_ % n, selected_ / n}))
+        list.append(Index(p, n));
+    return list;
+}
+
+QVariantList GameController::lastMove() const {
+    if (!last_ || !state_)
+        return {};
+    return {Index(last_->from, state_->Size()), Index(last_->to, state_->Size())};
+}
+
+QString GameController::turn() const {
+    return state_ && !state_->Info().IsEnd() ? player2str(state_->Info().current_player_) : QString();
+}
+
+bool GameController::playing() const {
+    if (mode_ == Local)
+        return state_ && !state_->Info().IsEnd();
+    if (mode_ == Online)
+        return session_->InGame();
+    return false;
+}
+
+QString GameController::status() const {
+    switch (mode_) {
+        case Idle:
+            return "Choose a game";
+        case Replay:
+            return QString("Replay: move %1 of %2").arg(replay_step_).arg(replay_.size());
+        case Local:
+            return playing() ? turn() + " to move" : "Game over";
+        case Online:
+            if (playing())
+                return session_->MyTurn() ? "Your move (" + turn() + ")" : "The opponent's move";
+            return result_.isEmpty() ? "Waiting for the opponent" : "Game over";
+    }
+    return {};
+}
+
+bool GameController::MyTurn() const {
+    return mode_ == Local ? playing() : session_->MyTurn();
+}
+
+QString GameController::startLocal(int boardSize, int seconds, int maxNoCaptureRound) {
+    // Even sizes from 4 to 10: the loops need an even board, and the squares are named A1 to J10.
+    if (boardSize < 4 || boardSize > 10 || boardSize % 2 != 0)
+        return "The board size must be an even number from 4 to 10.";
+    if (seconds <= 0 || maxNoCaptureRound <= 0)
+        return "The countdown and the no-capture limit must be positive whole numbers.";
+    if (mode_ == Online)
+        session_->Leave();
+    mode_ = Local;
+    seconds_ = static_cast<unsigned int>(seconds);
+    max_round_ = static_cast<unsigned int>(maxNoCaptureRound);
+    state_.emplace(boardSize, max_round_);
+    selected_ = -1;
+    last_.reset();
+    result_.clear();
+    game_id_++;
+    if (!record_.Start())
+        emit notice("Cannot write the game record: " + record_.FileName());
+    Note(QString("Local game, %1 x %1, %2 s a move").arg(boardSize).arg(seconds));
+    StartClock();
+    emit changed();
+    if (ai_on_)
+        Think();
+    return {};
+}
+
+QString GameController::startOnline(const QString& host, int port, const QString& name, const QString& color, const QString& room) {
+    static const QRegularExpression valid_name("^[A-Za-z0-9_]+$");
+    bool room_ok = false;
+    const unsigned int room_number = room.toUInt(&room_ok);
+    if (!valid_name.match(name).hasMatch())
+        return "The user name may only have letters, digits and underscores.";
+    if (!color.isEmpty() && color != "BLACK" && color != "WHITE")
+        return "The colour is BLACK, WHITE, or empty to let the server choose.";
+    if (!room_ok || room_number > 255)
+        return "The room is a whole number from 0 to 255.";
+    if (port <= 0 || port > 65535)
+        return "The port is a whole number from 1 to 65535.";
+    if (host.isEmpty())
+        return "Enter the server's address.";
+    mode_ = Online;
+    seconds_ = kDefaultCountdown;  // online the protocol's: 6 x 6, 3 s, 40 moves
+    state_.emplace();
+    selected_ = -1;
+    last_.reset();
+    result_.clear();
+    game_id_++;
+    clock_.stop();
+    time_left_ = 0;
+    Note("Connecting to " + host + ":" + QString::number(port));
+    session_->Connect(host, static_cast<quint16>(port), name, color, room);
+    emit changed();
+    return {};
+}
+
+void GameController::clickSquare(int x, int y) {
+    if (!state_ || !playing() || !MyTurn() || thinking_ || ai_on_)
+        return;
+    const unsigned int n = state_->Size();
+    if (x < 0 || y < 0 || x >= static_cast<int>(n) || y >= static_cast<int>(n))
+        return;
+    const SurakartaPosition square(x, y);
+    const SurakartaPlayer player = state_->Info().current_player_;
+    const int index = Index(square, n);
+    if (state_->At(square) == player) {  // our piece: select it, or unselect it
+        selected_ = selected_ == index ? -1 : index;
+    } else if (selected_ >= 0) {
+        const SurakartaPosition from(selected_ % n, selected_ / n);
+        const auto targets = state_->Targets(from);
+        selected_ = -1;
+        if (std::find(targets.begin(), targets.end(), square) != targets.end()) {
+            Play(SurakartaMove(from, square, player));
+            return;
+        }
+    }
+    emit changed();
+}
+
+void GameController::Play(const SurakartaMove& move) {
+    selected_ = -1;
+    if (mode_ == Online) {
+        session_->Play(move);  // shown when the session reports it
+        return;
+    }
+    if (!state_)
+        return;
+    SurakartaState& state = *state_;
+    const SurakartaState before = state;
+    record_.Add(PositionToString(move.from), PositionToString(move.to));
+    const SurakartaMoveResponse response = state.Move(move);
+    const PieceColor taken = before.At(move.to);
+    if (response.IsLegal())
+        Show(move, taken == PieceColor::NONE ? -1 : static_cast<int>(taken), before);
+    if (response.IsEnd()) {
+        Finish(response.end_reason_, response.winner_);
+        return;
+    }
+    StartClock();
+    emit changed();
+    if (ai_on_) {  // the AI plays both sides locally: a moment between moves to watch them
+        const quint64 id = game_id_;
+        QTimer::singleShot(200, this, [this, id] {
+            if (id == game_id_)
+                Think();
+        });
+    }
+}
+
+void GameController::Show(const SurakartaMove& move, int captured, const SurakartaState& before) {
+    last_ = move;
+    selected_ = -1;
+    emit moved(Index(move.to, before.Size()), Route(before, move), captured);
+}
+
+QVariantList GameController::Route(const SurakartaState& before, const SurakartaMove& move) const {
+    // The squares passed, then the on-screen path in square units: straight between neighbours,
+    // a 3/4 circle around a corner where the loop leaves the board.
+    std::vector<SurakartaPosition> squares = before.CaptureRoute(move.from, move.to);
+    if (squares.empty())
+        squares = {move.from, move.to};
+    const unsigned int n = before.Size();
+    auto centre = [](SurakartaPosition p) { return QPointF(p.x, p.y); };
+    QPainterPath path(centre(squares.front()));
+    for (std::size_t k = 1; k < squares.size(); k++) {
+        const SurakartaPosition a = squares[k - 1], b = squares[k];
+        const int dx = int(a.x) - int(b.x), dy = int(a.y) - int(b.y);
+        if (dx * dx + dy * dy == 1) {
+            path.lineTo(centre(b));
+            continue;
+        }
+        const SurakartaPosition corner((a.x == 0 || b.x == 0) ? 0 : n - 1, (a.y == 0 || b.y == 0) ? 0 : n - 1);
+        const QPointF c = centre(corner), pa = centre(a), pb = centre(b);
+        const qreal r = QLineF(c, pa).length();
+        const QRectF box(c.x() - r, c.y() - r, 2 * r, 2 * r);
+        const qreal start = QLineF(c, pa).angle();  // Qt angles: degrees, counter-clockwise
+        QPainterPath arc(pa);
+        arc.arcTo(box, start, 270);
+        const qreal sweep = QLineF(arc.currentPosition(), pb).length() < 0.01 ? 270 : -270;
+        path.arcTo(box, start, sweep);
+    }
+    QVariantList points;
+    const int samples = std::max(2, static_cast<int>(std::ceil(path.length() * 12)));
+    for (int k = 0; k <= samples; k++)
+        points.append(path.pointAtPercent(static_cast<qreal>(k) / samples));
+    return points;
+}
+
+void GameController::Finish(SurakartaEndReason reason, SurakartaPlayer winner) {
+    clock_.stop();
+    if (!state_)
+        return;
+    SurakartaState& state = *state_;
+    if (mode_ == Local) {
+        if (!state.Info().IsEnd())
+            state.End(reason, winner);
+        record_.Finish(reason);
+    }
+    const SurakartaGameInfo& info = state.Info();
+    int net = 0;
+    if (info.winner_ == SurakartaPlayer::BLACK || info.winner_ == SurakartaPlayer::WHITE)
+        net = static_cast<int>(state.Count(info.winner_)) - static_cast<int>(state.Count(ReverseColor(info.winner_)));
+    result_ = "End reason: " + endReason2String(info.end_reason_) + "\n" +
+              "Winner: " + (info.winner_ == SurakartaPlayer::NONE ? QString("DRAW") : player2str(info.winner_)) + "\n" +
+              "Moves: " + QString::number(state.MovesPlayed()) + "\n" + "Net pieces: " + QString::number(net);
+    // The course wants the settlement uploaded by hand after a match: in the messages and on
+    // the clipboard.
+    for (const QString& line : result_.split('\n'))
+        Note(line);
+    if (auto* clipboard = QGuiApplication::clipboard())
+        clipboard->setText(result_);
+    ai_on_ = false;
+    emit changed();
+    emit gameOver(result_);
+}
+
+void GameController::StartClock() {
+    time_left_ = static_cast<int>(seconds_);
+    clock_.start();
+}
+
+void GameController::Tick() {
+    if (time_left_ > 0)
+        time_left_--;
+    if (time_left_ == 0) {
+        clock_.stop();
+        if (mode_ == Local && playing() && state_)  // online the server keeps time
+            Finish(SurakartaEndReason::TIMEOUT, ReverseColor(state_->Info().current_player_));
+    }
+    emit changed();
+}
+
+void GameController::setAi(bool on) {
+    ai_on_ = on;
+    selected_ = -1;
+    emit changed();
+    if (on)
+        Think();
+}
+
+void GameController::Think() {
+    // The search runs on a worker thread with a copy of the game.
+    if (thinking_ || !playing() || !MyTurn() || !state_)
+        return;
+    const SurakartaState state = *state_;
+    thinking_ = true;
+    agent_->time_budget_ = std::chrono::milliseconds(think_ms_ >= 0 ? think_ms_ : mode_ == Online ? kOnlineThinkMs
+                                                                                                  : kLocalThinkMs);
+    const quint64 id = game_id_;
+    auto* watcher = new QFutureWatcher<SurakartaMove>(this);
+    connect(watcher, &QFutureWatcher<SurakartaMove>::finished, this, [this, watcher, id, state] {
+        watcher->deleteLater();
+        thinking_ = false;
+        // Meanwhile the game may have moved on (a new game, the AI turned off): then drop it.
+        if (id != game_id_ || !ai_on_ || !playing() || !MyTurn() || state_->Info().num_round_ != state.Info().num_round_) {
+            emit changed();
+            return;
+        }
+        Play(watcher->result());
+    });
+    watcher->setFuture(QtConcurrent::run([agent = agent_, state] { return agent->CalculateMove(state); }));
+    emit changed();
+}
+
+void GameController::resign() {
+    if (!playing())
+        return;
+    if (mode_ == Online) {
+        if (!session_->MyTurn()) {
+            emit notice("You can resign in your own turn.");  // the server ignores it otherwise
+            return;
+        }
+        session_->Resign();
+        return;
+    }
+    if (state_)
+        Finish(SurakartaEndReason::RESIGN, ReverseColor(state_->Info().current_player_));
+}
+
+void GameController::playAgain() {
+    if (mode_ == Local && state_) {
+        startLocal(static_cast<int>(state_->Size()), static_cast<int>(seconds_), static_cast<int>(max_round_));
+    } else if (mode_ == Online && !session_->InGame()) {
+        result_.clear();
+        Note("Waiting for the opponent");
+        session_->Ready();
+        emit changed();
+    }
+}
+
+void GameController::leave() {
+    if (mode_ == Online)
+        session_->Leave();
+    if (mode_ == Local && playing())
+        record_.Close();
+    game_id_++;
+    mode_ = Idle;
+    clock_.stop();
+    time_left_ = 0;
+    selected_ = -1;
+    emit changed();
+}
+
+bool GameController::startReplay() {
+    if (playing()) {
+        emit notice("Finish the game first.");
+        return false;
+    }
+    QFile file(record_.FileName());
+    if (!file.open(QIODevice::ReadOnly)) {
+        emit notice("Cannot open the game record: " + record_.FileName());
+        return false;
+    }
+    std::vector<SurakartaMove> moves = RecordMoves(QString::fromUtf8(file.readAll()));
+    if (moves.empty()) {
+        emit notice("The game record has no moves.");
+        return false;
+    }
+    const unsigned int n = state_ ? state_->Size() : kDefaultBoardSize;  // the size of the last game here
+    if (mode_ == Online)
+        session_->Leave();
+    mode_ = Replay;
+    game_id_++;
+    clock_.stop();
+    time_left_ = 0;
+    replay_ = std::move(moves);
+    state_.emplace(n, max_round_);
+    replay_step_ = 0;
+    last_.reset();
+    replayGo(0);
+    return true;
+}
+
+void GameController::replayGo(int n) {
+    if (mode_ != Replay || !state_)
+        return;
+    const std::size_t target = static_cast<std::size_t>(std::clamp(n, 0, static_cast<int>(replay_.size())));
+    // Set the board up again and play the first moves: always right, even across captures.
+    SurakartaState state(state_->Size(), max_round_);
+    for (std::size_t k = 0; k + 1 < target; k++)
+        state.Move(replay_[k]);
+    if (target > 0) {
+        const SurakartaState before = state;
+        state.Move(replay_[target - 1]);
+        if (target == replay_step_ + 1) {  // one step forward: animated
+            const PieceColor taken = before.At(replay_[target - 1].to);
+            state_ = state;
+            Show(replay_[target - 1], taken == PieceColor::NONE ? -1 : static_cast<int>(taken), before);
+        }
+        last_ = replay_[target - 1];
+    } else {
+        last_.reset();
+    }
+    state_ = state;
+    replay_step_ = target;
+    emit changed();
+}
+
+void GameController::Note(const QString& text) {
+    messages_.append(text);
+    if (messages_.size() > 300)
+        messages_.removeFirst();
+    emit changed();
+}

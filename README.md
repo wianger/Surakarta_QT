@@ -6,13 +6,13 @@
 
 | 程序 | 用途 | 用法 |
 | --- | --- | --- |
-| `Surakarta` | 带界面的客户端（界面为英文）：本地对局、联机对局、回放上一局 | 直接运行 |
+| `Surakarta` | 带界面的客户端（Qt Quick，界面为英文）：本地对局、联机对局、回放上一局 | 直接运行 |
 | `Server_Team_7` | 无界面的裁判服务端，按课程协议判走子、胜负和超时 | `Server_Team_7 [端口]`，默认 10086 |
 | `Client_Team_7` | 无界面的客户端，供课程自动测试：AI 下完一局后退出 | `Client_Team_7 ip 端口 [BLACK\|WHITE]` |
 
 ## 构建
 
-需要 CMake 3.28 以上、Qt 6.5 以上（Core、Network、Widgets、Concurrent、Test）和支持 C++23 的编译器。
+需要 CMake 3.28 以上、Qt 6.5 以上（Core、Network、Concurrent、Quick、QuickControls2、Test）和支持 C++23 的编译器。
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_PREFIX_PATH=<Qt 安装目录>/gcc_64
@@ -20,14 +20,17 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Windows 上把 `-DCMAKE_PREFIX_PATH` 指向 MSVC 版的 Qt，构建后可用 Qt 自带的 `windeployqt` 把依赖的 DLL 复制到 `.exe` 旁边，得到课程要求的 `Server_Team_7/`、`Client_Team_7/` 文件夹。
+Windows 上把 `-DCMAKE_PREFIX_PATH` 指向 MSVC 版的 Qt，构建后可用 Qt 自带的 `windeployqt` 把依赖的 DLL 复制到 `.exe` 旁边（`Surakarta.exe` 要加 `--qmldir qml`），得到课程要求的 `Server_Team_7/`、`Client_Team_7/` 文件夹。
 
 ## 运行
 
-- 本地对局：选 “Local game”，设置棋盘大小（4 到 10 的偶数）、每步秒数和不吃子步数上限。
-- 联机对局：选 “Online game”，填用户名（字母、数字、下划线）、颜色（`BLACK`、`WHITE` 或留空由服务端分配）、房间号（0 到 255）、端口和服务端地址。联机固定用协议参数：6 路、每步 3 秒、40 步不吃子判和。
-- AI 托管（“AI play”）：本地每步思考 0.5 秒，联机 1 秒，在后台线程计算，界面不卡。`Client_Team_7` 每步 90 毫秒，满足课程每步不超过 0.1 秒的要求。
-- 回放：用 “Next”“Back”“Jump” 或 “Play”，读的是本机最近一局的行棋记录。
+- 开局面板里选 “Local game” 或 “Online game”：
+  - 本地：棋盘大小（4 到 10 的偶数）、每步秒数和不吃子步数上限；
+  - 联机：服务端地址和端口、用户名（字母、数字、下划线）、颜色（`BLACK`、`WHITE` 或由服务端分配）、房间号（0 到 255）。联机固定用协议参数：6 路、每步 3 秒、40 步不吃子判和。连不上、被拒或断线都会提示。
+- 走子：先点自己的子，可走的位置会标出，再点其中一个。点到别处只会改选或取消，不会走出非法棋。棋盘随窗口缩放，标有协议坐标，上一步会高亮。
+- AI 托管（“AI play”）：本地每步思考 0.5 秒，联机 1 秒，在后台线程计算，界面不卡；托管时棋盘不接受点击。`Client_Team_7` 每步 90 毫秒，满足课程每步不超过 0.1 秒的要求。
+- 结束后结算显示在对话框和消息栏里，并复制到剪贴板；“Play again” 再来一局。
+- 回放（“Replay”）：对局之外才能用，读本机最近一局的行棋记录，用 “Back”“Next”“Jump” 浏览。
 
 程序在当前目录下写这些文件，每局覆盖行棋记录、追加日志：
 
@@ -43,7 +46,7 @@ Windows 上把 `-DCMAKE_PREFIX_PATH` 指向 MSVC 版的 Qt，构建后可用 Qt 
 | 核心库 `surakarta_core` | `surakartacore.*`、`surakartaagent.*` | 棋盘、规则、对局状态和 AI，只用标准库 |
 | 网络库 `network` | `NetworkLibrary/` | 课程提供的网络库 |
 | 协议 `protocol` | `surakartacommon.h`、`gamerecord.*`、`networklog.*`、`onlinesession.*` | 坐标与文字转换、行棋记录、网络日志、客户端一侧的协议（联机会话） |
-| 界面 `surakarta_gui` | `mainwindow.*`、`surakartagame.*`、`surakartaboard.*`、`surakartapiece.*`、`choose.*`、`login.*`、`settings.*` | 窗口、棋盘绘制与动画、开局对话框 |
+| 界面 `surakarta_app` | `gamecontroller.*`、`qml/` | GameController 给 QML 提供棋盘、可走位置、计时、回放和消息；`qml/` 是窗口、棋盘（绘制、坐标、高亮、沿弧线的走子动画）和开局面板 |
 | 服务端 `server_lib` | `surakartaserver.*`、`server_main.cpp` | 一个房间的裁判 |
 | 命令行客户端 | `client_main.cpp` | 课程自动测试用的客户端：联机会话加 AI |
 
@@ -51,12 +54,13 @@ AI 是迭代加深的 alpha-beta 搜索，带静态搜索（只看吃子）和�
 
 ## 测试与检查
 
-`tests/` 下有五个 Qt Test 程序，`ctest` 一次运行：
+`tests/` 下有六个 Qt Test 程序，`ctest` 一次运行：
 
 - `tst_core`：规则、终局、坐标和 AI；
 - `tst_server`：服务端协议，用脚本客户端经 TCP 测；
 - `tst_session`：联机会话对真服务端：整局、再来一局、认输、超时、被拒、连不上和断线；
-- `tst_window`：界面，包括设置和登录校验、对局、记录、回放、结算和后台 AI；
+- `tst_controller`：GameController：参数校验、点错不判负、整局点击对弈、记录、结算、回放、认输、超时、后台 AI，以及经真服务端的联机整局、被拒和断线；
+- `tst_ui`：加载 QML 窗口，点开局按钮、在棋盘上点击走子，窗口放大后棋盘跟着缩放；
 - `tst_programs`：按课程测试脚本运行构建出的服务端和两个客户端，比对三份行棋记录。
 
 代码格式用 `.clang-format`（clang-format 21），静态检查用 `.clang-tidy`（clang-tidy 21）。GitHub Actions 在每次推送时于 Ubuntu 和 Windows 上构建并运行测试，并做这两项检查。

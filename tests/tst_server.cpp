@@ -181,12 +181,6 @@ class TestServer : public QObject {
         QCOMPARE(c.Next().data2, QString("A3"));
     }
 
-    void chat() {
-        auto [a, b] = Game();
-        a->Send(OPCODE::CHAT_OP, "A", "hello");
-        QCOMPARE(b->Next().data2, QString("hello"));
-    }
-
     // Whole games of random legal moves: forwarded as sent, END_OP as the rules say, the record as
     // the clients would write it; then READY_OP again for the next game on the same connections.
     void games() {

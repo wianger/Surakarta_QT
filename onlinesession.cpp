@@ -41,12 +41,13 @@ void OnlineSession::Send(const NetworkData& data) {
 }
 
 bool OnlineSession::Play(const SurakartaMove& move) {
-    if (!MyTurn())
+    if (!MyTurn() || !state_)
         return false;
+    SurakartaState& state = *state_;
     const QString from = PositionToString(move.from), to = PositionToString(move.to);
     record_.Add(from, to);
     Send(NetworkData(OPCODE::MOVE_OP, from, to, ""));  // logged with this move's number
-    state_->Move(move);
+    state.Move(move);
     emit moved(move, true);
     return true;
 }
@@ -81,11 +82,12 @@ void OnlineSession::Receive(const NetworkData& data) {
             emit started();
             break;
         case OPCODE::MOVE_OP: {  // the opponent's move
-            if (!in_game_)
+            if (!in_game_ || !state_)
                 break;
+            SurakartaState& state = *state_;
             record_.Add(data.data1, data.data2);
-            const SurakartaMove move(StringToPosition(data.data1), StringToPosition(data.data2), state_->Info().current_player_);
-            state_->Move(move);
+            const SurakartaMove move(StringToPosition(data.data1), StringToPosition(data.data2), state.Info().current_player_);
+            state.Move(move);
             if (data.data3 == "998244353")  // END_OP follows: no more moves
                 in_game_ = false;
             emit moved(move, false);

@@ -70,9 +70,9 @@ class TestSession : public QObject {
                 black_->Ready();
                 white_->Ready();
                 QVERIFY(started.wait(2000));
-                QVERIFY(black_->InGame());
+                QTRY_VERIFY(black_->InGame());
             }
-            QSignalSpy ended(white_.get(), &OnlineSession::ended);
+            QSignalSpy ended(white_.get(), &OnlineSession::ended), black_ended(black_.get(), &OnlineSession::ended);
             while (ended.isEmpty()) {
                 OnlineSession* me = black_->MyTurn() ? black_.get() : white_.get();
                 OnlineSession* other = me == black_.get() ? white_.get() : black_.get();
@@ -84,6 +84,7 @@ class TestSession : public QObject {
                 if (me->State()->Info().IsEnd())
                     QVERIFY(ended.wait(2000) || !ended.isEmpty());
             }
+            QTRY_VERIFY(!black_ended.isEmpty());  // both have the verdict, and so their whole records
             QCOMPARE(white_->State()->Info().end_reason_, black_->State()->Info().end_reason_);
             const QString record = Read("record/server/Team_7.txt");
             QVERIFY(record.endsWith('#'));

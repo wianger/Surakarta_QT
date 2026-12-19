@@ -1,0 +1,168 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Surakarta
+
+// The window: the board on the left; on the right the game's state, its controls, the replay
+// and the messages. Before a game, a start panel to set up a local or an online one.
+ApplicationWindow {
+    id: window
+    width: 1100
+    height: 760
+    minimumWidth: 760
+    minimumHeight: 520
+    visible: true
+    title: "Surakarta"
+
+    GameController {
+        id: controller
+        objectName: "game"
+        onGameOver: (text) => { resultText.text = text; resultDialog.open() }
+        onNotice: (text) => { noticeText.text = text; noticeDialog.open() }
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 12
+
+        Board {
+            id: board
+            objectName: "board"
+            game: controller
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumWidth: 400
+        }
+
+        ColumnLayout {
+            Layout.preferredWidth: 320
+            Layout.maximumWidth: 320
+            Layout.fillHeight: true
+            spacing: 8
+
+            Label {
+                objectName: "status"
+                text: controller.status
+                font.pixelSize: 20
+                font.bold: true
+            }
+            Label {
+                text: controller.playing ? "Time left: " + controller.timeLeft + " s" : ""
+                font.pixelSize: 16
+            }
+            Label {
+                text: controller.thinking ? "The AI is thinking..." : ""
+                color: "#666666"
+            }
+            RowLayout {
+                visible: controller.mode === GameController.Local || controller.mode === GameController.Online
+                Button {
+                    objectName: "ai"
+                    text: controller.aiOn ? "Stop AI" : "AI play"
+                    enabled: controller.playing
+                    onClicked: controller.setAi(!controller.aiOn)
+                }
+                Button {
+                    objectName: "resign"
+                    text: "Resign"
+                    enabled: controller.playing
+                    onClicked: controller.resign()
+                }
+                Button {
+                    objectName: "again"
+                    text: "Play again"
+                    enabled: !controller.playing && controller.result !== ""
+                    onClicked: controller.playAgain()
+                }
+            }
+            RowLayout {
+                Button {
+                    objectName: "replay"
+                    text: "Replay"
+                    enabled: !controller.playing && controller.mode !== GameController.Replay
+                    onClicked: controller.startReplay()
+                }
+                Button {
+                    objectName: "leave"
+                    text: controller.mode === GameController.Idle ? "" : "New game"
+                    visible: controller.mode !== GameController.Idle
+                    onClicked: controller.leave()
+                }
+            }
+            RowLayout {
+                visible: controller.mode === GameController.Replay
+                Button {
+                    objectName: "back"
+                    text: "Back"
+                    enabled: controller.replayStep > 0
+                    onClicked: controller.replayGo(controller.replayStep - 1)
+                }
+                Button {
+                    objectName: "next"
+                    text: "Next"
+                    enabled: controller.replayStep < controller.replayLength
+                    onClicked: controller.replayGo(controller.replayStep + 1)
+                }
+                SpinBox {
+                    id: jumpTo
+                    from: 0
+                    to: controller.replayLength
+                    editable: true
+                }
+                Button {
+                    objectName: "jump"
+                    text: "Jump"
+                    onClicked: controller.replayGo(jumpTo.value)
+                }
+            }
+            Label {
+                text: "Messages"
+                font.bold: true
+            }
+            Frame {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                ListView {
+                    id: messages
+                    anchors.fill: parent
+                    clip: true
+                    model: controller.messages
+                    delegate: Label {
+                        required property string modelData
+                        text: modelData
+                        width: messages.width
+                        wrapMode: Text.WrapAnywhere
+                        font.family: "monospace"
+                        font.pixelSize: 12
+                    }
+                    onCountChanged: positionViewAtEnd()
+                }
+            }
+        }
+    }
+
+    StartPanel {
+        objectName: "start"
+        anchors.centerIn: parent
+        visible: controller.mode === GameController.Idle
+        game: controller
+    }
+
+    Dialog {
+        id: resultDialog
+        title: "Game over"
+        anchors.centerIn: parent
+        modal: true
+        standardButtons: Dialog.Ok
+        Label { id: resultText }
+    }
+    Dialog {
+        id: noticeDialog
+        title: "Surakarta"
+        anchors.centerIn: parent
+        modal: true
+        standardButtons: Dialog.Ok
+        Label { id: noticeText }
+    }
+}

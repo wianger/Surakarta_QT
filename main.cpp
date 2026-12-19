@@ -1,10 +1,17 @@
-#include <choose.h>
+// Surakarta: the game with a window (Qt Quick). The UI is qml/Main.qml, driven by GameController.
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQuickStyle>
+#include <QtQml/QQmlExtensionPlugin>
 
-#include <QApplication>
+Q_IMPORT_QML_PLUGIN(SurakartaPlugin)
 
 int main(int argc, char* argv[]) {
-    QApplication a(argc, argv);
-    Choose choose;
-    choose.show();
-    return a.exec();
+    QGuiApplication app(argc, argv);
+    QQuickStyle::setStyle("Fusion");
+    QQmlApplicationEngine engine;
+    engine.loadFromModule("Surakarta", "Main");
+    if (engine.rootObjects().isEmpty())
+        return 1;
+    return app.exec();
 }

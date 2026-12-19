@@ -1,0 +1,132 @@
+#ifndef GAMECONTROLLER_H
+#define GAMECONTROLLER_H
+
+#include <QtQml/qqmlregistration.h>
+#include <QObject>
+#include <QPointF>
+#include <QTimer>
+#include <QVariantList>
+#include <memory>
+#include <optional>
+#include "gamerecord.h"
+#include "onlinesession.h"
+#include "surakartaagent.h"
+#include "surakartacommon.h"
+
+// Thinking time per AI move: online well inside the server's 3 s, locally quick enough to watch.
+inline constexpr int kOnlineThinkMs = 1000;
+inline constexpr int kLocalThinkMs = 500;
+
+/// What the window shows and does, for QML: a local game, an online game (through
+/// OnlineSession) or the replay of the last record. Squares are numbered y * boardSize + x.
+/// Only legal moves can be clicked: a piece of the player to move (ours online), then one of
+/// its targets; anything else changes or clears the selection.
+class GameController : public QObject {
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(int mode READ mode NOTIFY changed)
+    Q_PROPERTY(int boardSize READ boardSize NOTIFY changed)
+    Q_PROPERTY(QVariantList cells READ cells NOTIFY changed)
+    Q_PROPERTY(int selected READ selected NOTIFY changed)
+    Q_PROPERTY(QVariantList targets READ targets NOTIFY changed)
+    Q_PROPERTY(QVariantList lastMove READ lastMove NOTIFY changed)
+    Q_PROPERTY(QString turn READ turn NOTIFY changed)
+    Q_PROPERTY(QString status READ status NOTIFY changed)
+    Q_PROPERTY(int timeLeft READ timeLeft NOTIFY changed)
+    Q_PROPERTY(bool playing READ playing NOTIFY changed)
+    Q_PROPERTY(bool aiOn READ aiOn NOTIFY changed)
+    Q_PROPERTY(bool thinking READ thinking NOTIFY changed)
+    Q_PROPERTY(int replayStep READ replayStep NOTIFY changed)
+    Q_PROPERTY(int replayLength READ replayLength NOTIFY changed)
+    Q_PROPERTY(QString result READ result NOTIFY changed)
+    Q_PROPERTY(QStringList messages READ messages NOTIFY changed)
+
+   public:
+    enum Mode { Idle,
+                Local,
+                Online,
+                Replay };
+    Q_ENUM(Mode)
+
+    /// The record and log go under `folder`.
+    explicit GameController(QObject* parent = nullptr);
+    GameController(const QString& folder, QObject* parent);
+
+    int mode() const { return mode_; }
+    int boardSize() const { return state_ ? static_cast<int>(state_->Size()) : static_cast<int>(kDefaultBoardSize); }
+    QVariantList cells() const;
+    int selected() const { return selected_; }
+    QVariantList targets() const;
+    QVariantList lastMove() const;
+    QString turn() const;
+    QString status() const;
+    int timeLeft() const { return time_left_; }
+    bool playing() const;
+    bool aiOn() const { return ai_on_; }
+    bool thinking() const { return thinking_; }
+    int replayStep() const { return static_cast<int>(replay_step_); }
+    int replayLength() const { return static_cast<int>(replay_.size()); }
+    QString result() const { return result_; }
+    QStringList messages() const { return messages_; }
+    const SurakartaState* State() const { return state_ ? &*state_ : nullptr; }
+
+    /// A local game; returns what is wrong with the settings, or an empty string when it started.
+    Q_INVOKABLE QString startLocal(int boardSize, int seconds, int maxNoCaptureRound);
+    /// An online game; returns what is wrong with the fields, or an empty string when connecting.
+    Q_INVOKABLE QString startOnline(const QString& host, int port, const QString& name, const QString& color, const QString& room);
+    Q_INVOKABLE void clickSquare(int x, int y);
+    Q_INVOKABLE void setAi(bool on);
+    Q_INVOKABLE void resign();
+    /// Another game after one ended: the same settings locally, READY_OP online.
+    Q_INVOKABLE void playAgain();
+    /// Back to the start: leaves an online game, stops a local one or a replay.
+    Q_INVOKABLE void leave();
+    /// Replays the last record from its first move; false (with a notice) if there is none.
+    Q_INVOKABLE bool startReplay();
+    /// The replay after its first n moves.
+    Q_INVOKABLE void replayGo(int n);
+    /// Thinking time per AI move from now on (tests); by default 0.5 s locally, 1 s online.
+    void SetThinkTime(int ms) { think_ms_ = ms; }
+
+   signals:
+    void changed();
+    /// A legal move was played: QML animates it along `route` (square coordinates, x then y),
+    /// showing `captured` (a colour, or -1) on the target square until the piece arrives.
+    void moved(int to, const QVariantList& route, int captured);
+    /// The game is over; `text` is the settlement (also in the messages and on the clipboard).
+    void gameOver(const QString& text);
+    /// Something the player should know: a rejection, a lost connection, no record to replay.
+    void notice(const QString& text);
+
+   private:
+    bool MyTurn() const;  // a player who may move now: locally whoever is to move, online us
+    void Play(const SurakartaMove& move);
+    void Show(const SurakartaMove& move, int captured, const SurakartaState& before);
+    void Finish(SurakartaEndReason reason, SurakartaPlayer winner);
+    void StartClock();
+    void Tick();
+    void Think();
+    void Note(const QString& text);
+    QVariantList Route(const SurakartaState& before, const SurakartaMove& move) const;
+
+    Mode mode_ = Idle;
+    std::optional<SurakartaState> state_;
+    int selected_ = -1;
+    std::optional<SurakartaMove> last_;
+    unsigned int seconds_ = kDefaultCountdown, max_round_ = kDefaultMaxNoCaptureRound;
+    int time_left_ = 0;
+    bool ai_on_ = false, thinking_ = false;
+    int think_ms_ = -1;    // -1: the default for the mode
+    quint64 game_id_ = 0;  // changes with every game, so a late search result is dropped
+    QString result_;
+    QStringList messages_;
+    std::vector<SurakartaMove> replay_;
+    std::size_t replay_step_ = 0;
+    QString folder_;
+    GameRecord record_;
+    OnlineSession* session_;
+    QTimer clock_;
+    std::shared_ptr<SurakartaAgent> agent_ = std::make_shared<SurakartaAgent>();  // shared with its search thread
+};
+
+#endif  // GAMECONTROLLER_H
