@@ -32,9 +32,6 @@
     </item>
     <item>
      <widget class="QLineEdit" name="BoardsizeEdit">
-      <property name="text">
-       <string>6</string>
-      </property>
      </widget>
     </item>
    </layout>
@@ -58,9 +55,6 @@
     </item>
     <item>
      <widget class="QLineEdit" name="CountdownEdit">
-      <property name="text">
-       <string>30</string>
-      </property>
      </widget>
     </item>
    </layout>
@@ -84,9 +78,6 @@
     </item>
     <item>
      <widget class="QLineEdit" name="MaxroundEdit">
-      <property name="text">
-       <string>40</string>
-      </property>
      </widget>
     </item>
    </layout>

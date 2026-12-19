@@ -26,7 +26,8 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    MainWindow(unsigned int b = 6, unsigned int c = 10, unsigned int round = 40, QWidget *parent = nullptr);
+    MainWindow(unsigned int b = kDefaultBoardSize, unsigned int c = kDefaultCountdown,
+               unsigned int round = kDefaultMaxNoCaptureRound, QWidget *parent = nullptr);
     ~MainWindow();
     void updatePlayerInfo();
     /// Ends the game: records the result, finishes the record file and shows the settlement.
@@ -49,7 +50,8 @@ public:
     /// Ends the record file with the end reason's letter and "#", and closes it.
     void finishRecord(SurakartaEndReason reason);
     void SetNetInfo(QString, QString, QString, QString, QString);
-    void SetNet(bool t) { is_net = t; }
+    /// Online the server keeps time: no local countdown until READY_OP.
+    void SetNet(bool t) { is_net = t; if (t) timer->stop(); }
     void play();
 
 private:

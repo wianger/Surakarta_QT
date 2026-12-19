@@ -1,5 +1,8 @@
 #include "choose.h"
 #include "ui_choose.h"
+#include "login.h"
+#include "mainwindow.h"
+#include "settings.h"
 
 Choose::Choose(QWidget *parent)
     : QDialog(parent)
@@ -16,16 +19,20 @@ Choose::~Choose()
 void Choose::on_Local_clicked()
 {
     accept();
-    settings = new Settings;
-    settings->Set(true);
-    settings->show();
+    Settings settings;
+    if (!settings.exec())
+        return;
+    auto *w = new MainWindow(settings.boardsize, settings.countdown, settings.round);
+    w->setAttribute(Qt::WA_DeleteOnClose);
+    w->show();
 }
 
 
 void Choose::on_Net_clicked()
 {
     accept();
-    login = new Login;
+    auto *login = new Login;
+    login->setAttribute(Qt::WA_DeleteOnClose);
     login->show();
 }
 

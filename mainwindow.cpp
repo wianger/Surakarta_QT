@@ -9,7 +9,7 @@ MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned 
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
     , restTime(countdown)
-    , timer(new QTimer(this)), _play(new QTimer(this)), _ai(new QTimer)
+    , timer(new QTimer(this)), _play(new QTimer(this)), _ai(new QTimer(this))
     , socket(new NetworkSocket(new QTcpSocket(this), this))
 {
     BOARDSIZE = boardsize;
@@ -154,7 +154,6 @@ void MainWindow::restartGame()
 {
     if (!is_net) {  // locally, the board size and limits may change between games
         Settings dialog;
-        dialog.Strart(false);
         if (!dialog.exec())
             return;
         BOARDSIZE = dialog.boardsize;

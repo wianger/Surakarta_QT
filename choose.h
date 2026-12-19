@@ -2,13 +2,12 @@
 #define CHOOSE_H
 
 #include <QDialog>
-#include <settings.h>
-#include <login.h>
 
 namespace Ui {
 class Choose;
 }
 
+/// The first window: a local game or an online one.
 class Choose : public QDialog
 {
     Q_OBJECT
@@ -24,8 +23,6 @@ private slots:
 
 private:
     Ui::Choose *ui;
-    Settings *settings;
-    Login *login;
 };
 
 #endif // CHOOSE_H

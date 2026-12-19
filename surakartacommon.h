@@ -8,6 +8,11 @@
 
 #define SIZE 800
 #define GAP_SIZE 200
+// The protocol's defaults; online games always use them (other sizes are local only).
+inline constexpr unsigned int kDefaultBoardSize = 6;
+inline constexpr unsigned int kDefaultCountdown = 3;  // seconds per move
+inline constexpr unsigned int kDefaultMaxNoCaptureRound = 40;
+
 extern unsigned int BOARDSIZE;
 extern unsigned int MAX_NO_CAPTURE_ROUND;
 extern unsigned int CountDown;
