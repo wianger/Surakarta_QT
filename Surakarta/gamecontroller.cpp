@@ -34,7 +34,6 @@ GameController::GameController(const QString& folder, QObject* parent)
     connect(session_, &OnlineSession::started, this, [this] {
         state_ = *session_->State();
         selected_ = -1;
-        last_.reset();
         result_.clear();
         game_id_++;
         Note("Game against " + (session_->Opponent().isEmpty() ? QString("an unnamed player") : session_->Opponent()) +
@@ -99,10 +98,13 @@ QVariantList GameController::targets() const {
     return list;
 }
 
-QVariantList GameController::lastMove() const {
-    if (!last_ || !state_)
-        return {};
-    return {Index(last_->from, state_->Size()), Index(last_->to, state_->Size())};
+bool GameController::flipped() const {
+    SurakartaPlayer ours = SurakartaPlayer::NONE;
+    if (mode_ == Local && ai_side_ != SurakartaPlayer::NONE)
+        ours = ReverseColor(ai_side_);
+    else if (mode_ == Online)
+        ours = session_->Side();
+    return ours == SurakartaPlayer::BLACK;
 }
 
 QString GameController::turn() const {
@@ -163,7 +165,6 @@ QString GameController::startLocal(int boardSize, int seconds, int maxNoCaptureR
     max_round_ = static_cast<unsigned int>(maxNoCaptureRound);
     state_.emplace(boardSize, max_round_);
     selected_ = -1;
-    last_.reset();
     result_.clear();
     game_id_++;
     if (!record_.Start())
@@ -194,7 +195,6 @@ QString GameController::startOnline(const QString& host, int port, const QString
     seconds_ = kDefaultCountdown;  // online the protocol's: 6 x 6, 3 s, 40 moves
     state_.emplace();
     selected_ = -1;
-    last_.reset();
     result_.clear();
     game_id_++;
     clock_.stop();
@@ -260,24 +260,24 @@ void GameController::Play(const SurakartaMove& move) {
 }
 
 void GameController::Show(const SurakartaMove& move, int captured, const SurakartaState& before) {
-    last_ = move;
     selected_ = -1;
     emit moved(Index(move.to, before.Size()), Route(before, move), captured);
 }
 
 QVariantList GameController::Route(const SurakartaState& before, const SurakartaMove& move) const {
-    // The squares passed, then the on-screen path in square units: straight between neighbours,
-    // a 3/4 circle around a corner where the loop leaves the board.
-    std::vector<SurakartaPosition> squares = before.CaptureRoute(move.from, move.to);
-    if (squares.empty())
-        squares = {move.from, move.to};
-    const unsigned int n = before.Size();
+    // The on-screen path in square units. A step (diagonal ones included) is a straight line; a
+    // capture follows its loop: straight between neighbours, a 3/4 circle around a corner where
+    // the loop leaves the board.
     auto centre = [](SurakartaPosition p) { return QPointF(p.x, p.y); };
+    const std::vector<SurakartaPosition> squares = before.CaptureRoute(move.from, move.to);
+    if (squares.empty())
+        return {centre(move.from), centre(move.to)};
+    const unsigned int n = before.Size();
     QPainterPath path(centre(squares.front()));
     for (std::size_t k = 1; k < squares.size(); k++) {
         const SurakartaPosition a = squares[k - 1], b = squares[k];
         const int dx = int(a.x) - int(b.x), dy = int(a.y) - int(b.y);
-        if (dx * dx + dy * dy == 1) {
+        if (dx * dx + dy * dy == 1) {  // neighbours on the loop's line
             path.lineTo(centre(b));
             continue;
         }
@@ -452,7 +452,6 @@ bool GameController::startReplay() {
     replay_ = std::move(moves);
     state_.emplace(n, max_round_);
     replay_step_ = 0;
-    last_.reset();
     replayGo(0);
     return true;
 }
@@ -473,9 +472,6 @@ void GameController::replayGo(int n) {
             state_ = state;
             Show(replay_[target - 1], taken == PieceColor::NONE ? -1 : static_cast<int>(taken), before);
         }
-        last_ = replay_[target - 1];
-    } else {
-        last_.reset();
     }
     state_ = state;
     replay_step_ = target;

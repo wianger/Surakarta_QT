@@ -25,6 +25,10 @@ class TestUi : public QObject {
     QPoint Square(int x, int y) const {
         QQuickItem* board = Item("board");
         const qreal unit = board->property("unit").toReal();
+        if (game_->flipped()) {  // drawn half a turn round
+            x = game_->boardSize() - 1 - x;
+            y = game_->boardSize() - 1 - y;
+        }
         const QPointF p(board->property("ox").toReal() + x * unit, board->property("oy").toReal() + y * unit);
         return board->mapToScene(p).toPoint();
     }
@@ -61,12 +65,25 @@ class TestUi : public QObject {
         QCOMPARE(game_->turn(), QString("WHITE"));
     }
 
+    // Against the AI playing White we play Black: our pieces at the bottom, and clicks still find
+    // the squares where they are drawn.
+    void ourSideBelow() {
+        game_->startLocal(6, 30, 40, "WHITE");
+        QVERIFY(game_->flipped());
+        const QPoint black = Square(0, 1), white = Square(0, 4);
+        QVERIFY(black.y() > white.y());  // Black below White
+        QTest::mouseClick(window_, Qt::LeftButton, {}, black);
+        QCOMPARE(game_->selected(), 1 * 6 + 0);
+        game_->leave();
+    }
+
     void scales() {
+        game_->startLocal(6, 30, 40);
         const qreal before = Item("board")->property("unit").toReal();
         window_->resize(window_->width() + 300, window_->height() + 300);
         QTRY_VERIFY(Item("board")->property("unit").toReal() > before);
-        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(1, 4));  // White's piece, where it is now drawn
-        QCOMPARE(game_->selected(), 4 * 6 + 1);
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(1, 1));  // Black's piece, where it is now drawn
+        QCOMPARE(game_->selected(), 1 * 6 + 1);
     }
 };
 

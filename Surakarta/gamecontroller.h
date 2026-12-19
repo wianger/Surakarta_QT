@@ -31,7 +31,7 @@ class GameController : public QObject {
     Q_PROPERTY(QVariantList cells READ cells NOTIFY changed)
     Q_PROPERTY(int selected READ selected NOTIFY changed)
     Q_PROPERTY(QVariantList targets READ targets NOTIFY changed)
-    Q_PROPERTY(QVariantList lastMove READ lastMove NOTIFY changed)
+    Q_PROPERTY(bool flipped READ flipped NOTIFY changed)
     Q_PROPERTY(QString turn READ turn NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
     Q_PROPERTY(int timeLeft READ timeLeft NOTIFY clockChanged)
@@ -61,7 +61,8 @@ class GameController : public QObject {
     QVariantList cells() const;
     int selected() const { return selected_; }
     QVariantList targets() const;
-    QVariantList lastMove() const;
+    /// Our side is Black (against the AI, or online): the board is shown turned, Black at the bottom.
+    bool flipped() const;
     QString turn() const;
     QString status() const;
     int timeLeft() const { return time_left_; }
@@ -125,7 +126,6 @@ class GameController : public QObject {
     Mode mode_ = Idle;
     std::optional<SurakartaState> state_;
     int selected_ = -1;
-    std::optional<SurakartaMove> last_;
     unsigned int seconds_ = kDefaultCountdown, max_round_ = kDefaultMaxNoCaptureRound;
     int time_left_ = 0;
     bool ai_on_ = false, thinking_ = false;

@@ -50,6 +50,7 @@ class TestController : public QObject {
    private slots:
     void settingsChecked() {
         GameController g(dir_.path(), nullptr);
+        QVERIFY(!g.flipped());
         for (int size : {0, 2, 5, 12})
             QVERIFY(!g.startLocal(size, 3, 40).isEmpty());
         QVERIFY(!g.startLocal(6, 0, 40).isEmpty());
@@ -85,7 +86,40 @@ class TestController : public QObject {
         QCOMPARE(moved.count(), 1);
         QCOMPARE(g.State()->Info().num_round_, 2u);
         QCOMPARE(g.turn(), QString("WHITE"));
-        QCOMPARE(g.lastMove(), QVariantList({1 * 6 + 2, 2 * 6 + 2}));
+        QCOMPARE(g.cells()[2 * 6 + 2].toInt(), int(PieceColor::BLACK));
+        QCOMPARE(g.cells()[1 * 6 + 2].toInt(), int(PieceColor::NONE));
+    }
+
+    // The animated route: a step, straight or diagonal, is a straight line between the two
+    // squares; a capture's route follows its loop and so leaves the board around a corner.
+    void routes() {
+        GameController g(dir_.path(), nullptr);
+        QSignalSpy moved(&g, &GameController::moved);
+        g.startLocal(6, 30, 40);
+        Click(g, SurakartaMove({1, 1}, {2, 2}, PieceColor::BLACK));  // diagonal
+        Click(g, SurakartaMove({0, 4}, {0, 3}, PieceColor::WHITE));  // straight
+        QCOMPARE(moved.count(), 2);
+        for (const auto& call : moved) {
+            const QVariantList route = call[1].toList();
+            for (const QVariant& point : route) {
+                const QPointF p = point.toPointF();
+                QVERIFY(p.x() >= 0 && p.y() >= 0 && p.x() <= 5 && p.y() <= 5);  // never off the board
+            }
+            QVERIFY(route.size() == 2);
+        }
+        std::mt19937 rng(9);
+        bool arc = false;  // play on until a capture leaves the board on its way
+        for (int i = 0; i < 300 && !arc && g.playing(); i++) {
+            moved.clear();
+            Click(g, RandomMove(*g.State(), rng));
+            if (moved.isEmpty())
+                continue;
+            for (const QVariant& point : moved[0][1].toList()) {
+                const QPointF p = point.toPointF();
+                arc = arc || p.x() < 0 || p.y() < 0 || p.x() > 5 || p.y() > 5;
+            }
+        }
+        QVERIFY(arc);
     }
 
     // A whole game by clicks: the record in the course's format, the settlement; replay only
@@ -212,6 +246,7 @@ class TestController : public QObject {
         g.SetThinkTime(10);
         QVERIFY(!g.startLocal(6, 30, 40, "RED").isEmpty());
         QVERIFY(g.startLocal(6, 30, 40, "WHITE").isEmpty());
+        QVERIFY(g.flipped());  // we play Black: shown at the bottom
         QCOMPARE(g.status(), QString("Your move (BLACK)"));
         Click(g, SurakartaMove({0, 1}, {0, 2}, PieceColor::BLACK));
         QCOMPARE(g.State()->Info().num_round_, 2u);
@@ -219,10 +254,10 @@ class TestController : public QObject {
         QCOMPARE(g.selected(), -1);
         QTRY_COMPARE(g.State()->Info().num_round_, 3u);  // the AI answered
         QCOMPARE(g.turn(), QString("BLACK"));
-        QVERIFY(g.lastMove() != QVariantList({1 * 6 + 0, 2 * 6 + 0}));
         g.resign();
         QVERIFY(g.result().contains("Winner: WHITE"));
         QVERIFY(g.startLocal(6, 30, 40, "BLACK").isEmpty());  // the AI opens
+        QVERIFY(!g.flipped());                                // we play White, at the bottom already
         QTRY_COMPARE(g.State()->Info().num_round_, 2u);
         QCOMPARE(g.status(), QString("Your move (WHITE)"));
         g.resign();

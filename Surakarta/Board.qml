@@ -2,8 +2,9 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 
-// The board: grid, loops with their corner arcs, coordinates, pieces, highlights and the move
-// animation. It scales with its size; squares are numbered y * n + x as in GameController.
+// The board: grid, loops with their corner arcs, coordinates, pieces, the selection with its
+// targets and the move animation. It scales with its size; squares are numbered y * n + x as in
+// GameController.
 Item {
     id: board
     required property GameController game
@@ -17,7 +18,6 @@ Item {
     // Read once for all squares when the game changes, not once per square.
     readonly property var cells: game.cells
     readonly property var targets: game.targets
-    readonly property var lastMove: game.lastMove
 
     // The move being animated: the piece travels along `route` (square units) to square `movingTo`,
     // while `capturedColor` (or -1) stays on that square until it arrives.
@@ -26,8 +26,12 @@ Item {
     property int capturedColor: -1
     property real progress: 1
 
-    function px(x) { return ox + x * unit }
-    function py(y) { return oy + y * unit }
+    // Screen position of square coordinates; turned half a turn when our side is Black, so that
+    // our pieces are at the bottom. The lines and arcs look the same either way.
+    function px(x) { return ox + (game.flipped ? n - 1 - x : x) * unit }
+    function py(y) { return oy + (game.flipped ? n - 1 - y : y) * unit }
+    function rx(x) { return ox + x * unit }
+    function ry(y) { return oy + y * unit }
     function pointAt(t) {
         if (route.length === 0)
             return Qt.point(0, 0)
@@ -67,8 +71,8 @@ Item {
             ctx.lineWidth = Math.max(1, board.unit / 40)
             ctx.beginPath()
             for (let k = 0; k < board.n; k++) {
-                ctx.moveTo(board.px(k), board.py(0)); ctx.lineTo(board.px(k), board.py(board.n - 1))
-                ctx.moveTo(board.px(0), board.py(k)); ctx.lineTo(board.px(board.n - 1), board.py(k))
+                ctx.moveTo(board.rx(k), board.ry(0)); ctx.lineTo(board.rx(k), board.ry(board.n - 1))
+                ctx.moveTo(board.rx(0), board.ry(k)); ctx.lineTo(board.rx(board.n - 1), board.ry(k))
             }
             ctx.stroke()
             // Each loop leaves the grid at a corner and comes back on the other side: a 3/4 circle
@@ -79,7 +83,7 @@ Item {
                 ctx.strokeStyle = ring % 2 ? "#3f6fb5" : "#c0504d"
                 for (const c of corners) {
                     ctx.beginPath()
-                    ctx.arc(board.px(c[0]), board.py(c[1]), ring * board.unit, c[3] * Math.PI, c[2] * Math.PI, false)
+                    ctx.arc(board.rx(c[0]), board.ry(c[1]), ring * board.unit, c[3] * Math.PI, c[2] * Math.PI, false)
                     ctx.stroke()
                 }
             }
@@ -101,7 +105,7 @@ Item {
             font.pixelSize: board.unit * 0.22
             color: "#666666"
             x: board.px(index) - width / 2
-            y: board.py(0) - board.radius * 1.4 - height
+            y: board.oy - board.radius * 1.4 - height
         }
     }
     Repeater {
@@ -111,7 +115,7 @@ Item {
             text: index + 1
             font.pixelSize: board.unit * 0.22
             color: "#666666"
-            x: board.px(0) - board.radius * 1.4 - width
+            x: board.ox - board.radius * 1.4 - width
             y: board.py(index) - height / 2
         }
     }
@@ -131,16 +135,6 @@ Item {
             width: 2 * board.radius
             height: 2 * board.radius
 
-            Rectangle {  // the last move's squares
-                anchors.centerIn: parent
-                width: parent.width * 1.3
-                height: width
-                radius: width / 2
-                color: "transparent"
-                border.color: "#e0a030"
-                border.width: Math.max(2, board.unit / 25)
-                visible: board.lastMove.indexOf(square.index) >= 0
-            }
             Rectangle {  // a piece, or what a moving piece is about to capture
                 anchors.fill: parent
                 radius: width / 2
