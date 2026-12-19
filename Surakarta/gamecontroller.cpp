@@ -375,9 +375,11 @@ void GameController::Think() {
     connect(watcher, &QFutureWatcher<SurakartaMove>::finished, this, [this, watcher, id, state] {
         watcher->deleteLater();
         thinking_ = false;
-        // Meanwhile the game may have moved on (a new game, the AI turned off): then drop it.
+        // Meanwhile the game may have moved on (a new game, the AI turned off): then drop it, and
+        // think afresh if the AI is to move now (a new game started while this search ran).
         if (id != game_id_ || !AiMoves() || state_->Info().num_round_ != state.Info().num_round_) {
             emit changed();
+            Think();
             return;
         }
         Play(watcher->result());

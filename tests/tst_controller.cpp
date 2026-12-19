@@ -252,6 +252,14 @@ class TestController : public QObject {
         g.setAi(false);
         QTRY_VERIFY(!g.thinking());
         QCOMPARE(g.State()->Info().num_round_, 1u);  // the late move was dropped
+
+        // A new game while the AI still thinks about the last one: it moves in the new one.
+        QVERIFY(g.startLocal(6, 30, 40, "BLACK").isEmpty());
+        QVERIFY(g.thinking());
+        g.resign();
+        g.playAgain();
+        QVERIFY(g.thinking());  // still the old search
+        QTRY_COMPARE(g.State()->Info().num_round_, 2u);
     }
 
     // Against the AI: it answers our moves and only ours can be clicked; resigning is ours even
