@@ -1,7 +1,7 @@
 #include "surakartaagent.h"
 #include <algorithm>
+#include <cstdlib>
 #include <random>
-#include "GlobalRandomGenerator.h"
 
 namespace {
 
@@ -11,6 +11,18 @@ constexpr int kPiece = 100;                    // one piece of material
 constexpr int kMobility = 2;                   // one legal move
 constexpr unsigned int kMobilityMaxBoard = 6;  // measured: mobility helps on 6x6, loses depth on 10x10
 constexpr std::size_t kTableSize = 1 << 20;
+
+// The seed of the AI's choice among equal moves: CUSTOM_SEED when set (the course's way to replay
+// a game), otherwise random.
+unsigned int Seed() {
+    if (const char* text = std::getenv("CUSTOM_SEED"); text && *text) {
+        char* end = nullptr;
+        const unsigned long seed = std::strtoul(text, &end, 10);
+        if (*end == '\0')
+            return static_cast<unsigned int>(seed);
+    }
+    return std::random_device{}();
+}
 
 PieceColor Opponent(PieceColor color) {
     return color == PieceColor::BLACK ? PieceColor::WHITE : PieceColor::BLACK;
@@ -24,7 +36,7 @@ int Material(const std::vector<PieceColor>& cells, PieceColor color) {
 }  // namespace
 
 SurakartaAgent::SurakartaAgent(std::chrono::milliseconds time_budget)
-    : time_budget_(time_budget), random_(GlobalRandomGenerator::getInstance()()) {}  // CUSTOM_SEED still applies
+    : time_budget_(time_budget), random_(Seed()) {}
 
 void SurakartaAgent::Prepare(unsigned int n) {
     n_ = n;

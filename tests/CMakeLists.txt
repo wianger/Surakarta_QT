@@ -15,7 +15,7 @@ surakarta_test(tst_server server_lib)
 surakarta_test(tst_session server_lib)
 surakarta_test(tst_controller surakarta_app server_lib)
 surakarta_test(tst_ui surakarta_app surakarta_appplugin Qt6::QuickControls2)
-surakarta_test(tst_programs Qt6::Core)
+surakarta_test(tst_programs Qt6::Network)
 target_compile_definitions(tst_programs PRIVATE
     SERVER_EXE="$<TARGET_FILE:Server_Team_7>" CLIENT_EXE="$<TARGET_FILE:Client_Team_7>")
 add_dependencies(tst_programs Server_Team_7 Client_Team_7)

@@ -18,8 +18,7 @@ endif()
 # The game: board, rules, game state and AI, in plain C++.
 add_library(surakarta_core STATIC
     surakartacore.cpp surakartacore.h
-    surakartaagent.cpp surakartaagent.h
-    GlobalRandomGenerator.h)
+    surakartaagent.cpp surakartaagent.h)
 target_include_directories(surakarta_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 # The course's network library, as it was handed out.

@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QTcpServer>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -20,7 +21,12 @@ class TestPrograms : public QObject {
             server.setWorkingDirectory(dir.filePath("s"));
             black.setWorkingDirectory(dir.filePath("b"));
             white.setWorkingDirectory(dir.filePath("w"));
-            const QString port = QString::number(10500 + g);
+            QString port;
+            {
+                QTcpServer probe;  // a free port, released for the server
+                QVERIFY(probe.listen(QHostAddress::LocalHost));
+                port = QString::number(probe.serverPort());
+            }
             server.start(SERVER_EXE, {port});
             QVERIFY(server.waitForStarted());
             QTest::qWait(300);  // listening
