@@ -52,6 +52,8 @@ class GameController : public QObject {
     /// The record and log go under `folder`.
     explicit GameController(QObject* parent = nullptr);
     GameController(const QString& folder, QObject* parent);
+    /// Closing the window online: LEAVE_OP first, as the protocol asks.
+    ~GameController() override;
 
     int mode() const { return mode_; }
     int boardSize() const { return state_ ? static_cast<int>(state_->Size()) : static_cast<int>(kDefaultBoardSize); }

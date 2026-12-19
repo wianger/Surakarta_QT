@@ -74,6 +74,11 @@ GameController::GameController(const QString& folder, QObject* parent)
     });
 }
 
+GameController::~GameController() {
+    if (mode_ == Online)
+        session_->Leave();
+}
+
 QVariantList GameController::cells() const {
     QVariantList list;
     if (!state_)

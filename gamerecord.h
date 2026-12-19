@@ -14,7 +14,6 @@ class GameRecord {
     /// `role` is "client" or "server": the file is <folder>/record/<role>/Team_7.txt.
     explicit GameRecord(const QString& role, const QString& folder = ".");
     QString FileName() const { return file_.fileName(); }
-    bool IsOpen() const { return file_.isOpen(); }
     /// Empties the file for a new game; false if it cannot be written.
     bool Start();
     void Add(const QString& from, const QString& to);

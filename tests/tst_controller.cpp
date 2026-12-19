@@ -216,6 +216,17 @@ class TestController : public QObject {
         QCOMPARE(third.mode(), int(GameController::Idle));
     }
 
+    // Closing the window during an online game sends LEAVE_OP before the connection goes.
+    void leaveOnClose() {
+        SurakartaServer server(SurakartaServer::Options{6, 40, 3000, false});
+        QVERIFY(server.Listen(0, QHostAddress::LocalHost));
+        auto g = std::make_unique<GameController>(dir_.path(), nullptr);
+        g->startOnline("127.0.0.1", server.Port(), "A", "", "1");
+        QTRY_VERIFY(g->messages().join('\n').contains("-> READY_OP"));
+        g.reset();
+        QTRY_VERIFY(Read("log/server/Team_7.log").contains("RECV 127.0.0.1 LEAVE_OP A"));
+    }
+
     void serverGone() {
         auto server = std::make_unique<SurakartaServer>(SurakartaServer::Options{6, 40, 3000, false});
         QVERIFY(server->Listen(0, QHostAddress::LocalHost));
