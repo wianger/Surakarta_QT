@@ -52,7 +52,7 @@ class TestController : public QObject {
     void settingsChecked() {
         GameController g(dir_.path(), nullptr);
         QVERIFY(!g.flipped());
-        for (int size : {0, 2, 5, 12})
+        for (int size : {0, 2, 4, 5, 27, 28})
             QVERIFY(!g.startLocal(size, 3, 40).isEmpty());
         QVERIFY(!g.startLocal(6, 0, 40).isEmpty());
         QVERIFY(!g.startOnline("127.0.0.1", 10086, "a b", "", "1").isEmpty());
@@ -62,6 +62,7 @@ class TestController : public QObject {
         QCOMPARE(g.mode(), int(GameController::Idle));
         QVERIFY(g.startLocal(8, 3, 40).isEmpty());
         QCOMPARE(g.boardSize(), 8);
+        QVERIFY(g.startLocal(26, 3, 40).isEmpty());  // up to Z
     }
 
     // Only legal moves can be clicked: a misclick changes or clears the selection, never loses.
@@ -204,6 +205,15 @@ class TestController : public QObject {
         GameController again(dir_.path(), nullptr);
         QVERIFY(again.startReplay());
         QCOMPARE(again.boardSize(), 6);
+        QVERIFY(!again.flipped());
+
+        GameController black(dir_.path(), nullptr);  // played as Black against the AI: replayed so too
+        black.startLocal(6, 30, 40, "WHITE");
+        QVERIFY(black.flipped());
+        Click(black, SurakartaMove({0, 1}, {0, 2}, PieceColor::BLACK));
+        black.resign();
+        QVERIFY(black.startReplay());
+        QVERIFY(black.flipped());
     }
 
     void resignAndTimeout() {

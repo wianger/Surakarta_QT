@@ -25,6 +25,9 @@ Item {
     property int movingTo: -1
     property int capturedColor: -1
     property real progress: 1
+    readonly property bool animating: travel.running
+    /// The move being animated has arrived.
+    signal settled()
 
     // Screen position of square coordinates; turned half a turn when our side is Black, so that
     // our pieces are at the bottom. The lines and arcs look the same either way.
@@ -58,7 +61,10 @@ Item {
         property: "progress"
         to: 1
         easing.type: Easing.Linear  // an even speed: the route's points are evenly spaced
-        onFinished: board.movingTo = -1
+        onFinished: {
+            board.movingTo = -1
+            board.settled()
+        }
     }
 
     Canvas {

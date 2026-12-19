@@ -61,7 +61,8 @@ class GameController : public QObject {
     QVariantList cells() const;
     int selected() const { return selected_; }
     QVariantList targets() const;
-    /// Our side is Black (against the AI, or online): the board is shown turned, Black at the bottom.
+    /// Our side is Black (against the AI, or online): the board is shown turned, Black at the bottom;
+    /// a replay keeps the view of the game played before it.
     bool flipped() const;
     QString turn() const;
     QString status() const;
@@ -133,6 +134,7 @@ class GameController : public QObject {
     bool ai_on_ = false, thinking_ = false;
     SurakartaPlayer ai_side_ = SurakartaPlayer::NONE;  // locally, the side the AI plays (NONE: two players)
     int think_ms_ = -1;    // -1: the default for the mode
+    bool replay_flipped_ = false;  // a replay is seen as the game before it was
     int animation_ms_ = 0;  // of the last move shown: the AI waits for it before answering
     quint64 game_id_ = 0;  // changes with every game, so a late search result is dropped
     QString result_;

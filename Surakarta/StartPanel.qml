@@ -28,7 +28,7 @@ Pane {
             GridLayout {
                 columns: 2
                 Label { text: "Board size" }
-                SpinBox { id: size; objectName: "size"; from: 4; to: 10; stepSize: 2; value: 6 }
+                SpinBox { id: size; objectName: "size"; from: 6; to: 26; stepSize: 2; value: 6 }
                 Label { text: "Seconds per move" }
                 SpinBox { id: seconds; objectName: "seconds"; from: 1; to: 600; value: 3 }
                 Label { text: "No-capture limit" }

@@ -56,6 +56,14 @@ class TestCore : public QObject {
         }
     }
 
+    // On 4 x 4 nothing can move at the start: every square is taken and each loop meets an own
+    // piece first. The window therefore starts at 6.
+    void fourIsUnplayable() {
+        QVERIFY(SurakartaState(4, 40).LegalMoves().empty());
+        for (unsigned n : {6u, 8u, 10u, 26u})
+            QVERIFY(!SurakartaState(n, 40).LegalMoves().empty());
+    }
+
     void moveReasons() {
         const SurakartaState s(6, 40);
         const auto B = PieceColor::BLACK, W = PieceColor::WHITE;

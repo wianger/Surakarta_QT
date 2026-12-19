@@ -1,5 +1,6 @@
 // The QML window itself: it loads, the start panel starts a game, the board takes clicks where
 // its squares are drawn and scales with the window.
+#include <QElapsedTimer>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -93,6 +94,23 @@ class TestUi : public QObject {
         }
         ClickItem("next");
         QCOMPARE(game_->replayStep(), 1);
+        game_->leave();
+    }
+
+    // The settlement opens once the last move's animation has arrived, not during it.
+    void resultAfterAnimation() {
+        game_->startLocal(6, 30, 1);  // a no-capture limit of 1: the first move ends the game
+        QObject* result = window_->findChild<QObject*>("result");
+        QVERIFY(result);
+        QElapsedTimer t;
+        t.start();
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));
+        QVERIFY(!game_->playing());
+        QVERIFY(!result->property("opened").toBool());
+        QTRY_VERIFY(result->property("opened").toBool());
+        QVERIFY(t.elapsed() >= 300);  // a step's animation takes at least 350 ms
+        QTest::keyClick(window_, Qt::Key_Escape);
         game_->leave();
     }
 

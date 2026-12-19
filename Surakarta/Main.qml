@@ -14,11 +14,19 @@ ApplicationWindow {
     minimumHeight: 520
     visible: true
     title: "Surakarta"
+    property bool resultPending: false
 
     GameController {
         id: controller
         objectName: "game"
-        onGameOver: (text) => { resultText.text = text; resultDialog.open() }
+        // The settlement waits for the last move's animation to arrive.
+        onGameOver: (text) => {
+            resultText.text = text
+            if (board.animating)
+                window.resultPending = true
+            else
+                resultDialog.open()
+        }
         onNotice: (text) => { noticeText.text = text; noticeDialog.open() }
     }
 
@@ -29,6 +37,12 @@ ApplicationWindow {
 
         Board {
             id: board
+            onSettled: {
+                if (window.resultPending) {
+                    window.resultPending = false
+                    resultDialog.open()
+                }
+            }
             objectName: "board"
             game: controller
             opacity: controller.mode === GameController.Idle ? 0 : 1  // no game yet: the start panel instead
@@ -157,8 +171,10 @@ ApplicationWindow {
 
     Dialog {
         id: resultDialog
+        objectName: "result"
         title: "Game over"
         anchors.centerIn: parent
+        width: 360
         modal: true
         standardButtons: Dialog.Ok
         Label { id: resultText }
@@ -166,7 +182,9 @@ ApplicationWindow {
     Dialog {
         id: noticeDialog
         title: "Surakarta"
+    property bool resultPending: false
         anchors.centerIn: parent
+        width: 360
         modal: true
         standardButtons: Dialog.Ok
         Label { id: noticeText }

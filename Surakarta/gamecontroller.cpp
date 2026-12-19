@@ -99,6 +99,8 @@ QVariantList GameController::targets() const {
 }
 
 bool GameController::flipped() const {
+    if (mode_ == Replay)
+        return replay_flipped_;
     SurakartaPlayer ours = SurakartaPlayer::NONE;
     if (mode_ == Local && ai_side_ != SurakartaPlayer::NONE)
         ours = ReverseColor(ai_side_);
@@ -150,9 +152,11 @@ bool GameController::AiMoves() const {
 }
 
 QString GameController::startLocal(int boardSize, int seconds, int maxNoCaptureRound, const QString& aiSide) {
-    // Even sizes from 4 to 10: the loops need an even board, and the squares are named A1 to J10.
-    if (boardSize < 4 || boardSize > 10 || boardSize % 2 != 0)
-        return "The board size must be an even number from 4 to 10.";
+    // Even sizes from 6 to 26: the loops need an even board; a column is one letter in the
+    // protocol's squares, A to Z; and on 4 x 4 the opening fills every square while each loop meets
+    // an own piece first, so nothing can move.
+    if (boardSize < 6 || boardSize > 26 || boardSize % 2 != 0)
+        return "The board size must be an even number from 6 to 26.";
     if (seconds <= 0 || maxNoCaptureRound <= 0)
         return "The countdown and the no-capture limit must be positive whole numbers.";
     if (!aiSide.isEmpty() && aiSide != "BLACK" && aiSide != "WHITE")
@@ -449,6 +453,7 @@ bool GameController::startReplay() {
     unsigned int n = std::max(kDefaultBoardSize, needed + needed % 2);
     if (state_ && state_->Size() >= needed)
         n = state_->Size();
+    replay_flipped_ = flipped();
     if (mode_ == Online)
         session_->Leave();
     mode_ = Replay;
