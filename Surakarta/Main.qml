@@ -1,7 +1,8 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Surakarta
 
 // The window: the board on the left; on the right the game's state, its controls, the replay
 // and the messages. Before a game, a start panel to set up a local or an online one.
@@ -30,6 +31,7 @@ ApplicationWindow {
             id: board
             objectName: "board"
             game: controller
+            opacity: controller.mode === GameController.Idle ? 0 : 1  // no game yet: the start panel instead
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumWidth: 400

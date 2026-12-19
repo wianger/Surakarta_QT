@@ -37,15 +37,9 @@ add_library(protocol STATIC
     onlinesession.cpp onlinesession.h)
 target_link_libraries(protocol PUBLIC surakarta_core network)
 
-# The game with a window (Qt Quick): local play, online play, replay. GameController drives the
-# QML in qml/; the library is shared with the tests.
-qt_add_library(surakarta_app STATIC)
-qt_add_qml_module(surakarta_app
-    URI Surakarta
-    VERSION 1.0
-    QML_FILES qml/Main.qml qml/Board.qml qml/StartPanel.qml
-    SOURCES gamecontroller.cpp gamecontroller.h)
-target_link_libraries(surakarta_app PUBLIC protocol Qt6::Quick Qt6::Concurrent)
+# The game with a window (Qt Quick): local play, online play, replay. The QML module Surakarta
+# (Surakarta/: GameController and the QML) is a library shared with the tests.
+add_subdirectory(Surakarta app)  # built in build/app, as build/Surakarta is the program
 qt_add_executable(Surakarta WIN32 main.cpp)
 target_link_libraries(Surakarta PRIVATE surakarta_app surakarta_appplugin Qt6::QuickControls2)
 

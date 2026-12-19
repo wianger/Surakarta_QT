@@ -180,6 +180,31 @@ class TestController : public QObject {
         QCOMPARE(g.State()->Info().num_round_, 1u);  // the late move was dropped
     }
 
+    // Against the AI: it answers our moves and only ours can be clicked; resigning is ours even
+    // in its turn; with the AI as Black it opens the game; "Play again" keeps the opponent.
+    void againstTheAi() {
+        GameController g(dir_.path(), nullptr);
+        g.SetThinkTime(10);
+        QVERIFY(!g.startLocal(6, 30, 40, "RED").isEmpty());
+        QVERIFY(g.startLocal(6, 30, 40, "WHITE").isEmpty());
+        QCOMPARE(g.status(), QString("Your move (BLACK)"));
+        Click(g, SurakartaMove({0, 1}, {0, 2}, PieceColor::BLACK));
+        QCOMPARE(g.State()->Info().num_round_, 2u);
+        g.clickSquare(0, 4);  // White's piece: the AI's, not ours
+        QCOMPARE(g.selected(), -1);
+        QTRY_COMPARE(g.State()->Info().num_round_, 3u);  // the AI answered
+        QCOMPARE(g.turn(), QString("BLACK"));
+        QVERIFY(g.lastMove() != QVariantList({1 * 6 + 0, 2 * 6 + 0}));
+        g.resign();
+        QVERIFY(g.result().contains("Winner: WHITE"));
+        QVERIFY(g.startLocal(6, 30, 40, "BLACK").isEmpty());  // the AI opens
+        QTRY_COMPARE(g.State()->Info().num_round_, 2u);
+        QCOMPARE(g.status(), QString("Your move (WHITE)"));
+        g.resign();
+        g.playAgain();
+        QTRY_COMPARE(g.State()->Info().num_round_, 2u);  // the same opponent again
+    }
+
     // Online: the window's side by the AI against a session that plays random moves; the records
     // of the window and the server are the same. Then a rejection and a lost server.
     void online() {

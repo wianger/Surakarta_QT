@@ -2,12 +2,18 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Setting up a game: local (board size, seconds per move, no-capture limit) or online (the
-// server and how we present ourselves). Online games use the protocol's 6 x 6, 3 s and 40 moves.
+// Setting up a game: local (board size, seconds per move, no-capture limit, and another player or
+// the AI as the opponent) or online (the server and how we present ourselves). Online games use the
+// protocol's 6 x 6, 3 s and 40 moves.
 Pane {
     id: panel
-    required property var game
+    required property GameController game
     padding: 20
+    background: Rectangle {
+        color: panel.palette.window
+        border.color: panel.palette.mid
+        radius: 6
+    }
 
     ColumnLayout {
         spacing: 10
@@ -27,6 +33,14 @@ Pane {
                 SpinBox { id: seconds; objectName: "seconds"; from: 1; to: 600; value: 3 }
                 Label { text: "No-capture limit" }
                 SpinBox { id: rounds; objectName: "rounds"; from: 1; to: 1000; value: 40 }
+                Label { text: "Opponent" }
+                ComboBox {
+                    id: opponent
+                    objectName: "opponent"
+                    textRole: "text"
+                    valueRole: "side"
+                    model: [{ text: "Another player", side: "" }, { text: "AI, playing White", side: "WHITE" }, { text: "AI, playing Black", side: "BLACK" }]
+                }
             }
             GridLayout {
                 columns: 2
@@ -53,7 +67,7 @@ Pane {
             text: tabs.currentIndex === 0 ? "Start" : "Connect"
             Layout.alignment: Qt.AlignRight
             onClicked: problem.text = tabs.currentIndex === 0
-                       ? panel.game.startLocal(size.value, seconds.value, rounds.value)
+                       ? panel.game.startLocal(size.value, seconds.value, rounds.value, opponent.currentValue)
                        : panel.game.startOnline(host.text, parseInt(port.text) || 0, name.text, color.currentText, room.text)
         }
     }

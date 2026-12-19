@@ -1,10 +1,12 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // The board: grid, loops with their corner arcs, coordinates, pieces, highlights and the move
 // animation. It scales with its size; squares are numbered y * n + x as in GameController.
 Item {
     id: board
-    required property var game
+    required property GameController game
     readonly property int n: game.boardSize
     readonly property real side: Math.min(width, height)
     readonly property real gap: side * 0.25          // room for the arcs around the grid

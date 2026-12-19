@@ -41,8 +41,7 @@ GameController::GameController(const QString& folder, QObject* parent)
              ", playing " + player2str(session_->Side()));
         StartClock();
         emit changed();
-        if (ai_on_)
-            Think();
+        Think();  // if "AI play" is on and we move first
     });
     connect(session_, &OnlineSession::moved, this, [this](const SurakartaMove& move, bool mine) {
         const SurakartaState before = *state_;
@@ -51,7 +50,7 @@ GameController::GameController(const QString& folder, QObject* parent)
         Show(move, taken == PieceColor::NONE ? -1 : static_cast<int>(taken), before);
         StartClock();
         emit changed();
-        if (!mine && ai_on_)
+        if (!mine)
             Think();
     });
     connect(session_, &OnlineSession::ended, this, [this](SurakartaEndReason reason, SurakartaPlayer winner) {
@@ -125,7 +124,11 @@ QString GameController::status() const {
         case Replay:
             return QString("Replay: move %1 of %2").arg(replay_step_).arg(replay_.size());
         case Local:
-            return playing() ? turn() + " to move" : "Game over";
+            if (!playing() || !state_)
+                return "Game over";
+            if (ai_side_ == SurakartaPlayer::NONE)
+                return turn() + " to move";
+            return state_->Info().current_player_ == ai_side_ ? "The AI's move (" + turn() + ")" : "Your move (" + turn() + ")";
         case Online:
             if (playing())
                 return session_->MyTurn() ? "Your move (" + turn() + ")" : "The opponent's move";
@@ -138,12 +141,21 @@ bool GameController::MyTurn() const {
     return mode_ == Local ? playing() : session_->MyTurn();
 }
 
-QString GameController::startLocal(int boardSize, int seconds, int maxNoCaptureRound) {
+bool GameController::AiMoves() const {
+    if (!MyTurn())
+        return false;
+    return ai_on_ || (mode_ == Local && state_ && state_->Info().current_player_ == ai_side_);
+}
+
+QString GameController::startLocal(int boardSize, int seconds, int maxNoCaptureRound, const QString& aiSide) {
     // Even sizes from 4 to 10: the loops need an even board, and the squares are named A1 to J10.
     if (boardSize < 4 || boardSize > 10 || boardSize % 2 != 0)
         return "The board size must be an even number from 4 to 10.";
     if (seconds <= 0 || maxNoCaptureRound <= 0)
         return "The countdown and the no-capture limit must be positive whole numbers.";
+    if (!aiSide.isEmpty() && aiSide != "BLACK" && aiSide != "WHITE")
+        return "The AI plays BLACK, WHITE, or no side.";
+    ai_side_ = aiSide.isEmpty() ? SurakartaPlayer::NONE : aiSide == "BLACK" ? SurakartaPlayer::BLACK : SurakartaPlayer::WHITE;
     if (mode_ == Online)
         session_->Leave();
     mode_ = Local;
@@ -156,11 +168,11 @@ QString GameController::startLocal(int boardSize, int seconds, int maxNoCaptureR
     game_id_++;
     if (!record_.Start())
         emit notice("Cannot write the game record: " + record_.FileName());
-    Note(QString("Local game, %1 x %1, %2 s a move").arg(boardSize).arg(seconds));
+    Note(QString("Local game, %1 x %1, %2 s a move").arg(boardSize).arg(seconds) +
+         (aiSide.isEmpty() ? QString() : ", the AI plays " + aiSide));
     StartClock();
     emit changed();
-    if (ai_on_)
-        Think();
+    Think();  // if the AI moves first
     return {};
 }
 
@@ -195,7 +207,7 @@ QString GameController::startOnline(const QString& host, int port, const QString
 }
 
 void GameController::clickSquare(int x, int y) {
-    if (!state_ || !playing() || !MyTurn() || thinking_ || ai_on_)
+    if (!state_ || !playing() || !MyTurn() || thinking_ || AiMoves())
         return;
     const unsigned int n = state_->Size();
     if (x < 0 || y < 0 || x >= static_cast<int>(n) || y >= static_cast<int>(n))
@@ -238,7 +250,7 @@ void GameController::Play(const SurakartaMove& move) {
     }
     StartClock();
     emit changed();
-    if (ai_on_) {  // the AI plays both sides locally: a moment between moves to watch them
+    if (AiMoves()) {  // the AI's turn: a moment first, to see the last move
         const quint64 id = game_id_;
         QTimer::singleShot(200, this, [this, id] {
             if (id == game_id_)
@@ -341,7 +353,7 @@ void GameController::setAi(bool on) {
 
 void GameController::Think() {
     // The search runs on a worker thread with a copy of the game.
-    if (thinking_ || !playing() || !MyTurn() || !state_)
+    if (thinking_ || !AiMoves() || !state_)
         return;
     const SurakartaState state = *state_;
     thinking_ = true;
@@ -353,7 +365,7 @@ void GameController::Think() {
         watcher->deleteLater();
         thinking_ = false;
         // Meanwhile the game may have moved on (a new game, the AI turned off): then drop it.
-        if (id != game_id_ || !ai_on_ || !playing() || !MyTurn() || state_->Info().num_round_ != state.Info().num_round_) {
+        if (id != game_id_ || !AiMoves() || state_->Info().num_round_ != state.Info().num_round_) {
             emit changed();
             return;
         }
@@ -374,13 +386,17 @@ void GameController::resign() {
         session_->Resign();
         return;
     }
-    if (state_)
-        Finish(SurakartaEndReason::RESIGN, ReverseColor(state_->Info().current_player_));
+    if (!state_)
+        return;
+    // Against the AI the player resigns, whoever is to move; between two players, the one to move.
+    const SurakartaPlayer loser = ai_side_ != SurakartaPlayer::NONE ? ReverseColor(ai_side_) : state_->Info().current_player_;
+    Finish(SurakartaEndReason::RESIGN, ReverseColor(loser));
 }
 
 void GameController::playAgain() {
     if (mode_ == Local && state_) {
-        startLocal(static_cast<int>(state_->Size()), static_cast<int>(seconds_), static_cast<int>(max_round_));
+        const QString ai = ai_side_ == SurakartaPlayer::NONE ? QString() : player2str(ai_side_);
+        startLocal(static_cast<int>(state_->Size()), static_cast<int>(seconds_), static_cast<int>(max_round_), ai);
     } else if (mode_ == Online && !session_->InGame()) {
         result_.clear();
         Note("Waiting for the opponent");

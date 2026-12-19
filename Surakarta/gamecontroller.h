@@ -21,7 +21,8 @@ inline constexpr int kLocalThinkMs = 500;
 /// What the window shows and does, for QML: a local game, an online game (through
 /// OnlineSession) or the replay of the last record. Squares are numbered y * boardSize + x.
 /// Only legal moves can be clicked: a piece of the player to move (ours online), then one of
-/// its targets; anything else changes or clears the selection.
+/// its targets; anything else changes or clears the selection. Locally the AI can play one side
+/// (or both with "AI play").
 class GameController : public QObject {
     Q_OBJECT
     QML_ELEMENT
@@ -77,7 +78,8 @@ class GameController : public QObject {
     const SurakartaState* State() const { return state_ ? &*state_ : nullptr; }
 
     /// A local game; returns what is wrong with the settings, or an empty string when it started.
-    Q_INVOKABLE QString startLocal(int boardSize, int seconds, int maxNoCaptureRound);
+    /// `aiSide` is "BLACK" or "WHITE" for a game against the AI, empty for two players.
+    Q_INVOKABLE QString startLocal(int boardSize, int seconds, int maxNoCaptureRound, const QString& aiSide = {});
     /// An online game; returns what is wrong with the fields, or an empty string when connecting.
     Q_INVOKABLE QString startOnline(const QString& host, int port, const QString& name, const QString& color, const QString& room);
     Q_INVOKABLE void clickSquare(int x, int y);
@@ -109,6 +111,8 @@ class GameController : public QObject {
 
    private:
     bool MyTurn() const;  // a player who may move now: locally whoever is to move, online us
+    /// The AI moves now: the AI's side locally, or ours when "AI play" is on.
+    bool AiMoves() const;
     void Play(const SurakartaMove& move);
     void Show(const SurakartaMove& move, int captured, const SurakartaState& before);
     void Finish(SurakartaEndReason reason, SurakartaPlayer winner);
@@ -125,6 +129,7 @@ class GameController : public QObject {
     unsigned int seconds_ = kDefaultCountdown, max_round_ = kDefaultMaxNoCaptureRound;
     int time_left_ = 0;
     bool ai_on_ = false, thinking_ = false;
+    SurakartaPlayer ai_side_ = SurakartaPlayer::NONE;  // locally, the side the AI plays (NONE: two players)
     int think_ms_ = -1;    // -1: the default for the mode
     quint64 game_id_ = 0;  // changes with every game, so a late search result is dropped
     QString result_;
