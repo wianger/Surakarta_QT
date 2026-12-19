@@ -14,7 +14,7 @@ MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned 
     connect(timer, &QTimer::timeout, this, &MainWindow::updateCountdown);
     connect(_play, &QTimer::timeout, this, &MainWindow::play);
     connect(_ai, &QTimer::timeout, this, &MainWindow::aiMove);
-    ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
+    ui->label_2->setText("Time left: " + QString::number(restTime) + " s");
     connect(socket->base(), &QTcpSocket::connected, this, &MainWindow::connected_successfully);
     connect(socket, &NetworkSocket::receive, this, &MainWindow::receiveMessage);
     connect(ui->send_msg, &QPushButton::clicked, this, &MainWindow::onSendMsgClicked);
@@ -26,7 +26,7 @@ void MainWindow::Move(SurakartaMove move, bool mine) {
     if (!file_open) {
         file_open = true;  // a new game: start the record afresh
         if (!record_.Start())
-            QMessageBox::warning(this, "行棋记录", "写不了行棋记录：" + QFileInfo(record_.FileName()).absoluteFilePath());
+            QMessageBox::warning(this, "Record", "Cannot write the game record: " + QFileInfo(record_.FileName()).absoluteFilePath());
     }
     NetworkData data = NetworkData(OPCODE::MOVE_OP, PositionToString(move.from), PositionToString(move.to), "");
     record_.Add(data.data1, data.data2);
@@ -34,7 +34,7 @@ void MainWindow::Move(SurakartaMove move, bool mine) {
         sendMessage(data.op, data.data1, data.data2, "");
     game->Move(move);
     restTime = countdown_;
-    ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
+    ui->label_2->setText("Time left: " + QString::number(restTime) + " s");
     timer->start(1000);
     updatePlayerInfo();
 }
@@ -85,13 +85,13 @@ void MainWindow::finishRecord(SurakartaEndReason reason) {
 }
 
 void MainWindow::updatePlayerInfo() {
-    ui->label->setText("Current_Player : " + player2str(game->Info().current_player_));
+    ui->label->setText("Turn: " + player2str(game->Info().current_player_));
 }
 
 void MainWindow::updateCountdown() {
     if (restTime > 0) {
         restTime--;
-        ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
+        ui->label_2->setText("Time left: " + QString::number(restTime) + " s");
         update();
     } else {
         timer->stop();
@@ -111,17 +111,17 @@ void MainWindow::endGame() {
     _ai->stop();
     const SurakartaGameInfo& info = game->Info();
     const QString winner = info.winner_ == SurakartaPlayer::NONE ? QString("DRAW") : player2str(info.winner_);
-    const QString endMessage = "SurakartaEndReason: " + endReason2String(info.end_reason_) + "\n" + "Winner: " + winner + "\n" + "步数: " + QString::number(game->State().MovesPlayed()) + "\n" + "净胜子数： " + QString::number(netPieces()) + "\n";
+    const QString endMessage = "End reason: " + endReason2String(info.end_reason_) + "\n" + "Winner: " + winner + "\n" + "Moves: " + QString::number(game->State().MovesPlayed()) + "\n" + "Net pieces: " + QString::number(netPieces()) + "\n";
     // The course wants the settlement uploaded by hand after a match: keep it in the message
     // panel and on the clipboard.
     ui->receive_edit->append(endMessage);
     QGuiApplication::clipboard()->setText(endMessage);
     timer->stop();
     record_.Close();
-    QMessageBox::StandardButton result = QMessageBox::information(this, "游戏结束", endMessage);
+    QMessageBox::StandardButton result = QMessageBox::information(this, "Game over", endMessage);
     if (result == QMessageBox::Ok) {
         QMessageBox::StandardButton reply;
-        reply = QMessageBox::question(this, "游戏结束", "是否再来一局", QMessageBox::Yes | QMessageBox::No);
+        reply = QMessageBox::question(this, "Game over", "Play another game?", QMessageBox::Yes | QMessageBox::No);
         if (reply == QMessageBox::Yes)
             restartGame();
         else if (is_net)
@@ -162,7 +162,7 @@ void MainWindow::restartGame() {
     replay_.clear();
     file_open = false;
     restTime = countdown_;
-    ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
+    ui->label_2->setText("Time left: " + QString::number(restTime) + " s");
     if (is_net)
         connected_successfully();  // READY_OP again: the protocol's way to ask for another game
     else
@@ -212,7 +212,7 @@ void MainWindow::receiveMessage(const NetworkData& data) {
     } else if (data.op == OPCODE::END_OP)  // the server's verdict, as numbers
         gameOver(static_cast<SurakartaEndReason>(data.data2.toInt()), static_cast<SurakartaPlayer>(data.data3.toInt()));
     else if (data.op == OPCODE::REJECT_OP) {
-        QMessageBox::warning(this, "联机", "服务端拒绝了这次准备" + (data.data2.isEmpty() ? QString() : "：" + data.data2));
+        QMessageBox::warning(this, "Online game", "The server rejected the game" + (data.data2.isEmpty() ? QString(".") : ": " + data.data2));
         disconnectFromServer();
     }
 }
@@ -222,13 +222,13 @@ void MainWindow::onSendMsgClicked() {
     if (message.isEmpty())
         return;
     if (!is_net) {
-        QMessageBox::information(this, "聊天", "联机对战时才能聊天");
+        QMessageBox::information(this, "Chat", "Chat is only for online games.");
         return;
     }
     // The protocol forbids spaces, other separators and Chinese in any data field.
     for (const QChar c : message)
         if (c.isSpace() || c.unicode() > 127) {
-            QMessageBox::information(this, "聊天", "聊天内容只能用英文字母、数字和符号，不能有空格或中文（协议规定）");
+            QMessageBox::information(this, "Chat", "Messages may only have ASCII letters, digits and symbols, without spaces (the protocol).");
             return;
         }
     sendMessage(OPCODE::CHAT_OP, _username, message, "");
@@ -266,11 +266,11 @@ void MainWindow::play() {
 void MainWindow::on_ai_clicked() {
     if (is_ai) {
         is_ai = false;
-        ui->ai->setText("AI托管");
+        ui->ai->setText("AI play");
         _ai->stop();
     } else {
         is_ai = true;
-        ui->ai->setText("取消托管");
+        ui->ai->setText("Stop AI");
         if (!is_net)
             _ai->start(1000);
         else
@@ -288,11 +288,11 @@ void MainWindow::on_resigne_clicked() {
 
 void MainWindow::on_reappear_clicked() {
     if (!is_appear) {
-        ui->reappear->setText("暂停");
+        ui->reappear->setText("Pause");
         is_appear = true;
         _play->start(1000);
     } else {
-        ui->reappear->setText("播放");
+        ui->reappear->setText("Play");
         is_appear = false;
         _play->stop();
     }
@@ -301,7 +301,7 @@ void MainWindow::on_reappear_clicked() {
 bool MainWindow::loadRecord() {
     QFile record(record_.FileName());
     if (!record.open(QIODevice::ReadOnly)) {
-        QMessageBox::information(this, "回放", "打不开行棋记录：" + record.fileName());
+        QMessageBox::information(this, "Replay", "Cannot open the game record: " + record.fileName());
         return false;
     }
     replay_.clear();
@@ -309,7 +309,7 @@ bool MainWindow::loadRecord() {
         if (token.contains('-'))  // "A1-B2"; the closing "S#" is not a move
             replay_.append(token);
     if (replay_.isEmpty()) {
-        QMessageBox::information(this, "回放", "行棋记录里没有走子");
+        QMessageBox::information(this, "Replay", "The game record has no moves.");
         return false;
     }
     return true;

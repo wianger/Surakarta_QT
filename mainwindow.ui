@@ -12,12 +12,11 @@
   </property>
   <property name="font">
    <font>
-    <family>华文行楷</family>
     <pointsize>14</pointsize>
    </font>
   </property>
   <property name="windowTitle">
-   <string>MainWindow</string>
+   <string>Surakarta</string>
   </property>
   <widget class="QWidget" name="centralwidget">
    <widget class="QLabel" name="label">
@@ -31,12 +30,11 @@
     </property>
     <property name="font">
      <font>
-      <family>Ink Free</family>
-      <pointsize>20</pointsize>
+      <pointsize>14</pointsize>
      </font>
     </property>
     <property name="text">
-     <string>TextLabel</string>
+     <string/>
     </property>
    </widget>
    <widget class="QLabel" name="label_2">
@@ -50,12 +48,11 @@
     </property>
     <property name="font">
      <font>
-      <family>Ink Free</family>
-      <pointsize>20</pointsize>
+      <pointsize>14</pointsize>
      </font>
     </property>
     <property name="text">
-     <string>TextLabel</string>
+     <string/>
     </property>
    </widget>
    <widget class="QPushButton" name="resigne">
@@ -69,12 +66,11 @@
     </property>
     <property name="font">
      <font>
-      <family>华文行楷</family>
-      <pointsize>20</pointsize>
+      <pointsize>14</pointsize>
      </font>
     </property>
     <property name="text">
-     <string>认输</string>
+     <string>Resign</string>
     </property>
    </widget>
    <widget class="QTextEdit" name="receive_edit">
@@ -88,7 +84,6 @@
     </property>
     <property name="font">
      <font>
-      <family>华文楷体</family>
       <pointsize>14</pointsize>
      </font>
     </property>
@@ -104,7 +99,6 @@
     </property>
     <property name="font">
      <font>
-      <family>华文楷体</family>
       <pointsize>14</pointsize>
      </font>
     </property>
@@ -119,7 +113,7 @@
      </rect>
     </property>
     <property name="text">
-     <string>发送</string>
+     <string>Send</string>
     </property>
    </widget>
    <widget class="QPushButton" name="ai">
@@ -133,12 +127,11 @@
     </property>
     <property name="font">
      <font>
-      <family>华文行楷</family>
-      <pointsize>20</pointsize>
+      <pointsize>14</pointsize>
      </font>
     </property>
     <property name="text">
-     <string>AI托管</string>
+     <string>AI play</string>
     </property>
    </widget>
    <widget class="QPushButton" name="reappear">
@@ -152,12 +145,11 @@
     </property>
     <property name="font">
      <font>
-      <family>华文行楷</family>
-      <pointsize>20</pointsize>
+      <pointsize>14</pointsize>
      </font>
     </property>
     <property name="text">
-     <string>播放</string>
+     <string>Play</string>
     </property>
    </widget>
    <widget class="QPushButton" name="back">
@@ -171,12 +163,11 @@
     </property>
     <property name="font">
      <font>
-      <family>华文行楷</family>
-      <pointsize>20</pointsize>
+      <pointsize>14</pointsize>
      </font>
     </property>
     <property name="text">
-     <string>上一步</string>
+     <string>Back</string>
     </property>
    </widget>
    <widget class="QPushButton" name="next">
@@ -190,12 +181,11 @@
     </property>
     <property name="font">
      <font>
-      <family>华文行楷</family>
-      <pointsize>20</pointsize>
+      <pointsize>14</pointsize>
      </font>
     </property>
     <property name="text">
-     <string>下一步</string>
+     <string>Next</string>
     </property>
    </widget>
    <widget class="QLineEdit" name="lineEdit">
@@ -219,37 +209,17 @@
     </property>
     <property name="font">
      <font>
-      <family>华文行楷</family>
-      <pointsize>20</pointsize>
+      <pointsize>14</pointsize>
      </font>
     </property>
     <property name="text">
-     <string>到第</string>
-    </property>
-   </widget>
-   <widget class="QLabel" name="label_4">
-    <property name="geometry">
-     <rect>
-      <x>960</x>
-      <y>200</y>
-      <width>31</width>
-      <height>41</height>
-     </rect>
-    </property>
-    <property name="font">
-     <font>
-      <family>华文行楷</family>
-      <pointsize>20</pointsize>
-     </font>
-    </property>
-    <property name="text">
-     <string>步</string>
+     <string>Move</string>
     </property>
    </widget>
    <widget class="QPushButton" name="jump">
     <property name="geometry">
      <rect>
-      <x>990</x>
+      <x>965</x>
       <y>200</y>
       <width>91</width>
       <height>41</height>
@@ -257,12 +227,11 @@
     </property>
     <property name="font">
      <font>
-      <family>华文行楷</family>
-      <pointsize>20</pointsize>
+      <pointsize>14</pointsize>
      </font>
     </property>
     <property name="text">
-     <string>跳转</string>
+     <string>Jump</string>
     </property>
    </widget>
   </widget>

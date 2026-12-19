@@ -21,11 +21,11 @@ void Settings::on_Confirm_clicked() {
     const unsigned int r = ui->MaxroundEdit->text().toUInt(&ok3);
     // Even sizes from 4 to 10: the loops need an even board, and the squares are named A1 to J10.
     if (!ok1 || b < 4 || b > 10 || b % 2 != 0) {
-        QMessageBox::information(this, "Fail", "棋盘大小要是 4 到 10 之间的偶数");
+        QMessageBox::information(this, "Settings", "The board size must be an even number from 4 to 10.");
         return;
     }
     if (!ok2 || !ok3 || c == 0 || r == 0) {
-        QMessageBox::information(this, "Fail", "倒计时和不吃子步数要是正整数");
+        QMessageBox::information(this, "Settings", "The countdown and the no-capture limit must be positive whole numbers.");
         return;
     }
     boardsize = b;

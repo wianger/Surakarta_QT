@@ -21,17 +21,17 @@ void Login::on_Confirm_clicked() {
     const unsigned int room_number = room.toUInt(&room_ok), port_number = port.toUInt(&port_ok);
     QString problem;
     if (!name.match(user).hasMatch())
-        problem = "用户名只能用英文字母、数字和下划线";
+        problem = "The user name may only have letters, digits and underscores.";
     else if (!player.isEmpty() && player != "BLACK" && player != "WHITE")
-        problem = "颜色填 BLACK、WHITE，或留空让服务端分配";
+        problem = "The colour is BLACK, WHITE, or empty to let the server choose.";
     else if (!room_ok || room_number > 255)
-        problem = "房间号是 0 到 255 的整数";
+        problem = "The room is a whole number from 0 to 255.";
     else if (!port_ok || port_number == 0 || port_number > 65535)
-        problem = "端口是 1 到 65535 的整数";
+        problem = "The port is a whole number from 1 to 65535.";
     else if (ip.isEmpty())
-        problem = "请填服务端地址";
+        problem = "Enter the server's address.";
     if (!problem.isEmpty()) {
-        QMessageBox::information(this, "Fail", problem);
+        QMessageBox::information(this, "Online game", problem);
         return;
     }
     accept();

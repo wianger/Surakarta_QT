@@ -141,7 +141,7 @@ class TestWindow : public QObject {
         QVERIFY(!boxes_.isEmpty());
         const QString settlement = boxes_.first();
         QVERIFY(settlement.contains(endReason2String(w.State().Info().end_reason_)));
-        QVERIFY(settlement.contains("步数: " + QString::number(played) + "\n"));
+        QVERIFY(settlement.contains("Moves: " + QString::number(played) + "\n"));
         QCOMPARE(QGuiApplication::clipboard()->text(), settlement);
         QVERIFY(Child<QTextEdit>(&w, "receive_edit")->toPlainText().contains("Winner:"));
 
@@ -166,7 +166,7 @@ class TestWindow : public QObject {
             w.Move(w.State().LegalMoves().front());
             Click(&w, "resigne");  // White resigns
             QVERIFY(boxes_.value(0).contains("RESIGN") && boxes_.value(0).contains("Winner: BLACK"));
-            QVERIFY(boxes_.value(0).contains("步数: 1\n"));
+            QVERIFY(boxes_.value(0).contains("Moves: 1\n"));
         }
         boxes_.clear();
         {
