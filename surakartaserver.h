@@ -49,7 +49,8 @@ private:
     void StartGame();
     /// Sends END_OP to both, finishes the record and waits for READY_OP or LEAVE_OP again.
     void EndGame(const QString& move_reason);
-    void Send(QTcpSocket* socket, const NetworkData& data);
+    /// Logs with move number `step`, the current one if negative.
+    void Send(QTcpSocket* socket, const NetworkData& data, int step = -1);
     void Reject(QTcpSocket* socket, const QString& name, const QString& reason);
     Player* Find(QTcpSocket* socket);
     Player* Opponent(const Player& player);

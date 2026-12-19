@@ -17,6 +17,7 @@ SOURCES += \
     login.cpp \
     main.cpp \
     mainwindow.cpp \
+    networklog.cpp \
     settings.cpp \
     surakartaagent.cpp \
     surakartaboard.cpp \
@@ -34,6 +35,7 @@ HEADERS += \
     gamerecord.h \
     login.h \
     mainwindow.h \
+    networklog.h \
     settings.h \
     surakartaagent.h \
     surakartaboard.h \

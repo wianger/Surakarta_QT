@@ -1,7 +1,6 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 #include <algorithm>
-#include <QDir>
 #include <QFileInfo>
 
 MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned int round, QWidget *parent)
@@ -23,23 +22,20 @@ MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned 
     connect(socket->base(), &QTcpSocket::connected, this, &MainWindow::connected_successfully);
     connect(socket, &NetworkSocket::receive, this, &MainWindow::receiveMessage);
     connect(ui->send_msg, &QPushButton::clicked, this, &MainWindow::onSendMsgClicked);
-    QDir().mkpath("record/client");  // the record path the course's test scripts read
-    file.setFileName(GameRecord("client").FileName());
     if(!is_net)
         timer->start(1000);
 }
 
-void MainWindow::Move(SurakartaMove move)
+void MainWindow::Move(SurakartaMove move, bool mine)
 {
     if (!file_open) {
         file_open = true;  // a new game: start the record afresh
-        if (!file.open(QIODevice::WriteOnly))
-            QMessageBox::warning(this, "行棋记录", "写不了行棋记录：" + QFileInfo(file).absoluteFilePath());
+        if (!record_.Start())
+            QMessageBox::warning(this, "行棋记录", "写不了行棋记录：" + QFileInfo(record_.FileName()).absoluteFilePath());
     }
     NetworkData data = NetworkData(OPCODE::MOVE_OP, PositionToString(move.from), PositionToString(move.to), "");
-    file.write((data.data1 + "-" + data.data2 + " ").toUtf8());
-    file.flush();
-    if(is_net)
+    record_.Add(data.data1, data.data2);
+    if (is_net && mine)  // the opponent's moves come from the server: not sent back
         sendMessage(data.op, data.data1, data.data2, "");
     game->Move(move);
     restTime = CountDown;
@@ -77,10 +73,7 @@ int MainWindow::netPieces() const
 
 void MainWindow::finishRecord(SurakartaEndReason reason)
 {
-    if (!file.isOpen())
-        return;
-    file.write((QString(QChar(EndReasonLetter(reason))) + "#").toUtf8());
-    file.close();
+    record_.Finish(reason);
 }
 
 void MainWindow::updatePlayerInfo()
@@ -113,7 +106,7 @@ void MainWindow::endGame(QString SurakartaEndReason, QString Winner)
                  + "步数: " + QString::number(game->Info().num_round_) + "\n"
                  + "净胜子数： " + QString::number(netPieces()) + "\n";
     timer->stop();
-    file.close();
+    record_.Close();
     QMessageBox::StandardButton result = QMessageBox::information(this, "游戏结束", endMessage);
     if (result == QMessageBox::Ok)
     {
@@ -188,13 +181,17 @@ void MainWindow::disconnectFromServer() {
 
 void MainWindow::sendMessage(OPCODE s, QString u, QString message1, QString message2) {
     ui->receive_edit->append(QString::number(static_cast<int>(s)) + " " + u + " " + message1 + " " + message2);
-    socket->send(NetworkData(s, u, message1, message2));
+    const NetworkData data(s, u, message1, message2);
+    log_.Message(game->Info().num_round_, true, socket->base()->peerAddress().toString(), data);
+    socket->send(data);
     ui->send_edit->clear();
 }
 
 void MainWindow::receiveMessage(NetworkData data) {
     ui->receive_edit->append(QString::number(static_cast<int>(data.op)) + " " + data.data1 + " " + data.data2 + " " + data.data3);
+    log_.Message(game->Info().num_round_, false, socket->base()->peerAddress().toString(), data);
     if(data.op == OPCODE::READY_OP) {
+        game->player = data.data2;  // our colour, as the server decided
         if(game->player == "BLACK"){
             timer->start(1000);
             if(is_ai){
@@ -207,8 +204,8 @@ void MainWindow::receiveMessage(NetworkData data) {
         SurakartaPosition from = StringToPosition(data.data1);
         SurakartaPosition to = StringToPosition(data.data2);
         SurakartaMove move = SurakartaMove(from, to, game->Info().current_player_);
-        Move(move);
-        if(is_ai){
+        Move(move, false);
+        if (is_ai && data.data3 != "998244353" && !game->IsEnd()) {  // 998244353: END_OP follows
             auto move = agent->CalculateMove(game->State());
             Move(move);
         }
@@ -246,7 +243,7 @@ MainWindow::~MainWindow() {
     delete agent;
     delete game;
     delete ui;
-    file.close();  // timer and socket are children of the window
+    // timer and socket are children of the window
 }
 
 void MainWindow::onPromptClicked()
@@ -290,8 +287,9 @@ void MainWindow::on_ai_clicked()
 
 void MainWindow::on_resigne_clicked()
 {
-    sendMessage(OPCODE::RESIGN_OP, "", "", "");
-    if(!is_net){
+    if (is_net)
+        sendMessage(OPCODE::RESIGN_OP, "", "", "");
+    else {
         finishRecord(SurakartaEndReason::RESIGN);
         endGame(endReason2String(SurakartaEndReason::RESIGN), player2str(ReverseColor(game->Info().current_player_)));
     }
@@ -314,7 +312,7 @@ void MainWindow::on_reappear_clicked()
 
 bool MainWindow::loadRecord()
 {
-    QFile record(file.fileName());
+    QFile record(record_.FileName());
     if (!record.open(QIODevice::ReadOnly)) {
         QMessageBox::information(this, "回放", "打不开行棋记录：" + record.fileName());
         return false;
@@ -386,6 +384,14 @@ void MainWindow::on_jump_clicked()
 void MainWindow::onMoveClicked()
 {
     SurakartaMove move = SurakartaMove(SurakartaBoard::from, SurakartaBoard::to, game->Info().current_player_);
+    if (is_net && player2str(game->Info().current_player_) != game->player) {
+        // Online, only our own pieces in our own turn: drop the selection.
+        for (const SurakartaPosition& p : {SurakartaBoard::from, SurakartaBoard::to})
+            (*game->board_)[p.x][p.y]->setSelect(false);
+        SurakartaBoard::selected_num = 0;
+        game->ClearHighlights();
+        return;
+    }
     if(SurakartaBoard::selected_num == 2){
         Move(move);
     }

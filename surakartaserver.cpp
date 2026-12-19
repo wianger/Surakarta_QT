@@ -62,8 +62,8 @@ SurakartaPlayer SurakartaServer::ColorOf(const Player& player) const {
     return player.color == "BLACK" ? SurakartaPlayer::BLACK : player.color == "WHITE" ? SurakartaPlayer::WHITE : SurakartaPlayer::NONE;
 }
 
-void SurakartaServer::Send(QTcpSocket* socket, const NetworkData& data) {
-    log_.Message(Step(), true, Peer(socket), data);
+void SurakartaServer::Send(QTcpSocket* socket, const NetworkData& data, int step) {
+    log_.Message(step < 0 ? Step() : static_cast<unsigned int>(step), true, Peer(socket), data);
     server_->send(socket, data);
 }
 
@@ -157,11 +157,12 @@ void SurakartaServer::Move(Player& player, const NetworkData& data) {
         return;
     Player* other = Opponent(player);
     const SurakartaMove move(StringToPosition(data.data1), StringToPosition(data.data2), ColorOf(player));
+    const int step = static_cast<int>(Step());
     const SurakartaMoveResponse response = state_->Move(move);
     record_.Add(data.data1, data.data2);
     // Even an illegal move goes to the opponent first; "998244353" says END_OP follows.
     if (other)
-        Send(other->socket, NetworkData(OPCODE::MOVE_OP, data.data1, data.data2, response.IsEnd() ? "998244353" : ""));
+        Send(other->socket, NetworkData(OPCODE::MOVE_OP, data.data1, data.data2, response.IsEnd() ? "998244353" : ""), step);
     if (response.IsEnd())
         EndGame(Number(response.move_reason_));
     else

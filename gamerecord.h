@@ -20,6 +20,8 @@ public:
     void Add(const QString& from, const QString& to);
     /// Ends the record and closes it; nothing happens if no game is being recorded.
     void Finish(SurakartaEndReason reason);
+    /// Closes the file as it is, without an ending (a game that did not finish).
+    void Close() { file_.close(); }
 
 private:
     QFile file_;

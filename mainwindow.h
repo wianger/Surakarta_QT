@@ -13,6 +13,7 @@
 #include <limits>
 #include <settings.h>
 #include "gamerecord.h"
+#include "networklog.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -39,7 +40,8 @@ public:
     void disconnectFromServer();
     void sendMessage(OPCODE, QString, QString, QString);
     void receiveMessage(NetworkData);
-    void Move(SurakartaMove);
+    /// Records and shows a move; `mine` (not the opponent's from the server) is also sent online.
+    void Move(SurakartaMove, bool mine = true);
     /// The winner's pieces minus the loser's; 0 without a winner.
     int netPieces() const;
     /// Ends the record file with the end reason's letter and "#", and closes it.
@@ -58,7 +60,8 @@ private:
     int _port;
     QString _ip = "127.0.0.1", _username, _room;
     bool is_ai = false, is_net = false, file_open = false, is_appear = false;
-    QFile file;
+    GameRecord record_{"client"};
+    NetworkLog log_{"client"};
     QStringList replay_;  // the record's moves ("A1-B2") while replaying
     qsizetype step = 0;   // moves of replay_ shown on the board
 
