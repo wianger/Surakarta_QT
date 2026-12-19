@@ -11,7 +11,9 @@
 
 namespace {
 
-QString N(auto value) { return QString::number(static_cast<int>(value)); }
+QString N(auto value) {
+    return QString::number(static_cast<int>(value));
+}
 
 struct Client {
     std::unique_ptr<NetworkSocket> socket = std::make_unique<NetworkSocket>(new QTcpSocket);  // which it owns
@@ -58,7 +60,7 @@ class TestServer : public QObject {
         return {std::move(a), std::move(b)};
     }
 
-private slots:
+   private slots:
     void init() {
         server_ = std::make_unique<SurakartaServer>(SurakartaServer::Options{6, 40, 500, false});
         QVERIFY(server_->Listen(0, QHostAddress::LocalHost));

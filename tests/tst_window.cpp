@@ -26,7 +26,9 @@ T* Child(QWidget* w, const char* name) {
     return child;
 }
 
-void Click(QWidget* w, const char* button) { QTest::mouseClick(Child<QPushButton>(w, button), Qt::LeftButton); }
+void Click(QWidget* w, const char* button) {
+    QTest::mouseClick(Child<QPushButton>(w, button), Qt::LeftButton);
+}
 
 // The colours drawn on the window's board, row by row.
 QString Drawn(MainWindow* window) {
@@ -54,7 +56,7 @@ class TestWindow : public QObject {
     QStringList boxes_;  // texts of the message boxes shown, answered OK or "No"
     QTimer closer_;
 
-private slots:
+   private slots:
     void initTestCase() {
         connect(&closer_, &QTimer::timeout, this, [this] {
             for (QWidget* w : QApplication::topLevelWidgets())
@@ -99,9 +101,7 @@ private slots:
             Child<QLineEdit>(&login, "PortEdit")->setText(port);
             Child<QLineEdit>(&login, "IPEdit")->setText(ip);
         };
-        const QStringList bad[] = {{"a b", "", "1", "10086", "127.0.0.1"}, {"A", "RED", "1", "10086", "127.0.0.1"},
-                                   {"A", "", "256", "10086", "127.0.0.1"}, {"A", "", "1", "0", "127.0.0.1"},
-                                   {"A", "", "1", "10086", ""}};
+        const QStringList bad[] = {{"a b", "", "1", "10086", "127.0.0.1"}, {"A", "RED", "1", "10086", "127.0.0.1"}, {"A", "", "256", "10086", "127.0.0.1"}, {"A", "", "1", "0", "127.0.0.1"}, {"A", "", "1", "10086", ""}};
         for (const QStringList& b : bad) {
             fill(b[0], b[1], b[2], b[3], b[4]);
             Click(&login, "Confirm");

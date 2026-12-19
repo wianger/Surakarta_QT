@@ -8,18 +8,21 @@
 #include <vector>
 
 // The values are the protocol's (END_OP sends them as numbers): BLACK 0, WHITE 1, NONE 2.
-enum class PieceColor { BLACK, WHITE, NONE, UNKNOWN };
+enum class PieceColor { BLACK,
+                        WHITE,
+                        NONE,
+                        UNKNOWN };
 
 using SurakartaPlayer = PieceColor;
 
 constexpr PieceColor ReverseColor(PieceColor color) {
     switch (color) {
-    case PieceColor::BLACK:
-        return PieceColor::WHITE;
-    case PieceColor::WHITE:
-        return PieceColor::BLACK;
-    default:
-        return color;
+        case PieceColor::BLACK:
+            return PieceColor::WHITE;
+        case PieceColor::WHITE:
+            return PieceColor::BLACK;
+        default:
+            return color;
     }
 }
 
@@ -41,10 +44,10 @@ enum class SurakartaIllegalMoveReason {
 
 // The values are the protocol's (END_OP sends them as numbers).
 enum class SurakartaEndReason {
-    NONE,          // not over
-    STALEMATE,     // too many moves without a capture
-    CHECKMATE,     // all of one player's pieces are captured
-    TRAPPED,       // unused
+    NONE,       // not over
+    STALEMATE,  // too many moves without a capture
+    CHECKMATE,  // all of one player's pieces are captured
+    TRAPPED,    // unused
     RESIGN,
     TIMEOUT,
     ILLIGAL_MOVE,  // the loser made an illegal move
@@ -55,23 +58,25 @@ constexpr bool IsLegalMoveReason(SurakartaIllegalMoveReason reason) {
            reason == SurakartaIllegalMoveReason::LEGAL_NON_CAPTURE_MOVE;
 }
 
-constexpr bool IsEndReason(SurakartaEndReason reason) { return reason != SurakartaEndReason::NONE; }
+constexpr bool IsEndReason(SurakartaEndReason reason) {
+    return reason != SurakartaEndReason::NONE;
+}
 
 /// The letter that ends a game record ("A1-B2 ... C#"): S, C, R, T or I.
 constexpr char EndReasonLetter(SurakartaEndReason reason) {
     switch (reason) {
-    case SurakartaEndReason::STALEMATE:
-        return 'S';
-    case SurakartaEndReason::CHECKMATE:
-        return 'C';
-    case SurakartaEndReason::RESIGN:
-        return 'R';
-    case SurakartaEndReason::TIMEOUT:
-        return 'T';
-    case SurakartaEndReason::ILLIGAL_MOVE:
-        return 'I';
-    default:
-        return '?';
+        case SurakartaEndReason::STALEMATE:
+            return 'S';
+        case SurakartaEndReason::CHECKMATE:
+            return 'C';
+        case SurakartaEndReason::RESIGN:
+            return 'R';
+        case SurakartaEndReason::TIMEOUT:
+            return 'T';
+        case SurakartaEndReason::ILLIGAL_MOVE:
+            return 'I';
+        default:
+            return '?';
     }
 }
 
@@ -115,7 +120,7 @@ struct SurakartaMoveResponse {
 
 /// A game in progress: the board, whose turn it is and how it ended.
 class SurakartaState {
-public:
+   public:
     /// The opening position: Black on rows 1-2, White on the last two rows.
     explicit SurakartaState(unsigned int size = 6, unsigned int max_no_capture_round = 40);
 
@@ -145,7 +150,7 @@ public:
     /// Ends the game for a reason outside the board: a resignation or a timeout.
     void End(SurakartaEndReason reason, SurakartaPlayer winner);
 
-private:
+   private:
     PieceColor& Cell(SurakartaPosition p) { return cells_[p.x * size_ + p.y]; }
     /// Square k of loop `ring`: four lines of `size_` squares with an arc between lines.
     SurakartaPosition LoopSquare(unsigned int ring, unsigned int k) const;

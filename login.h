@@ -8,19 +8,18 @@ class Login;
 }
 
 /// Server address, user name, colour and room for an online game, checked as the protocol asks.
-class Login : public QDialog
-{
+class Login : public QDialog {
     Q_OBJECT
 
-public:
-    explicit Login(QWidget *parent = nullptr);
+   public:
+    explicit Login(QWidget* parent = nullptr);
     ~Login();
 
-private slots:
+   private slots:
     void on_Confirm_clicked();
 
-private:
-    Ui::Login *ui;
+   private:
+    Ui::Login* ui;
 };
 
-#endif // LOGIN_H
+#endif  // LOGIN_H

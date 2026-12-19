@@ -9,20 +9,19 @@ class Settings;
 
 /// Board size, seconds per move and the no-capture limit for a local game, starting from the
 /// values given.
-class Settings : public QDialog
-{
+class Settings : public QDialog {
     Q_OBJECT
 
-public:
-    Settings(unsigned int boardsize, unsigned int countdown, unsigned int round, QWidget *parent = nullptr);
+   public:
+    Settings(unsigned int boardsize, unsigned int countdown, unsigned int round, QWidget* parent = nullptr);
     ~Settings();
     unsigned int boardsize, countdown, round;
 
-private slots:
+   private slots:
     void on_Confirm_clicked();
 
-private:
-    Ui::Settings *ui;
+   private:
+    Ui::Settings* ui;
 };
 
-#endif // SETTINGS_H
+#endif  // SETTINGS_H

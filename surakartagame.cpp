@@ -1,10 +1,9 @@
 #include "surakartagame.h"
+#include <QLineF>
 #include <algorithm>
 #include <cmath>
-#include <QLineF>
 
-QPainterPath DrawLine(unsigned int SQUARE_SIZE, unsigned int var)
-{
+QPainterPath DrawLine(unsigned int SQUARE_SIZE, unsigned int var) {
     QRectF rect(kGap, kGap, kSceneSize - kGap * 2, kSceneSize - kGap * 2);
     QPainterPath path;
     path.moveTo(QPointF(kGap + SQUARE_SIZE * var, kGap));
@@ -106,8 +105,7 @@ SurakartaMoveResponse SurakartaGame::Move(const SurakartaMove& move) {
     return response;
 }
 
-void SurakartaGame::FinishAnimation()
-{
+void SurakartaGame::FinishAnimation() {
     animation_->stop();
     if (moving_) {
         moving_->setPos(0, 0);
@@ -117,11 +115,9 @@ void SurakartaGame::FinishAnimation()
     captured_.reset();  // the captured piece leaves the scene with its last owner
 }
 
-void SurakartaGame::ClearHighlights()
-{
+void SurakartaGame::ClearHighlights() {
     for (auto& column : *board_)
         for (auto& piece : column)
             piece->ClearHighlight();
     board_->scene->update();
 }
-

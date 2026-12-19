@@ -31,36 +31,36 @@ void SurakartaClient::Send(const NetworkData& data) {
 void SurakartaClient::Receive(NetworkData data) {
     log_.Message(Step(), false, tcp_->peerAddress().toString(), data);
     switch (data.op) {
-    case OPCODE::READY_OP:  // the game starts: data2 is our colour
-        side_ = data.data2 == "BLACK" ? SurakartaPlayer::BLACK : SurakartaPlayer::WHITE;
-        state_.emplace();
-        if (!record_.Start())
-            log_.Note("cannot write the record " + record_.FileName());
-        log_.Note("game starts against " + data.data1 + ", playing " + data.data2);
-        Play();
-        break;
-    case OPCODE::MOVE_OP:  // the opponent's move
-        if (!state_)
-            break;
-        record_.Add(data.data1, data.data2);
-        state_->Move(SurakartaMove(StringToPosition(data.data1), StringToPosition(data.data2), state_->Info().current_player_));
-        if (data.data3 != "998244353")  // otherwise END_OP follows
+        case OPCODE::READY_OP:  // the game starts: data2 is our colour
+            side_ = data.data2 == "BLACK" ? SurakartaPlayer::BLACK : SurakartaPlayer::WHITE;
+            state_.emplace();
+            if (!record_.Start())
+                log_.Note("cannot write the record " + record_.FileName());
+            log_.Note("game starts against " + data.data1 + ", playing " + data.data2);
             Play();
-        break;
-    case OPCODE::END_OP: {
-        const auto reason = static_cast<SurakartaEndReason>(data.data2.toInt());
-        record_.Finish(reason);
-        log_.Note("game over: end reason " + data.data2 + ", winner " + data.data3 + ", record " + record_.FileName());
-        Send(NetworkData(OPCODE::LEAVE_OP, name_, "", ""));
-        Finish(0);
-        break;
-    }
-    case OPCODE::REJECT_OP:
-        log_.Note("rejected: " + data.data2);
-        Finish(1);
-        break;
-    default:
-        break;
+            break;
+        case OPCODE::MOVE_OP:  // the opponent's move
+            if (!state_)
+                break;
+            record_.Add(data.data1, data.data2);
+            state_->Move(SurakartaMove(StringToPosition(data.data1), StringToPosition(data.data2), state_->Info().current_player_));
+            if (data.data3 != "998244353")  // otherwise END_OP follows
+                Play();
+            break;
+        case OPCODE::END_OP: {
+            const auto reason = static_cast<SurakartaEndReason>(data.data2.toInt());
+            record_.Finish(reason);
+            log_.Note("game over: end reason " + data.data2 + ", winner " + data.data3 + ", record " + record_.FileName());
+            Send(NetworkData(OPCODE::LEAVE_OP, name_, "", ""));
+            Finish(0);
+            break;
+        }
+        case OPCODE::REJECT_OP:
+            log_.Note("rejected: " + data.data2);
+            Finish(1);
+            break;
+        default:
+            break;
     }
 }
 

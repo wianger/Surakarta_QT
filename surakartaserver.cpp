@@ -5,7 +5,9 @@
 namespace {
 
 template <typename Enum>
-QString Number(Enum value) { return QString::number(static_cast<int>(value)); }
+QString Number(Enum value) {
+    return QString::number(static_cast<int>(value));
+}
 
 QString Peer(QTcpSocket* socket) {
     bool v4 = false;  // an IPv4 client on a dual-stack socket shows as ::ffff:1.2.3.4
@@ -59,7 +61,8 @@ SurakartaServer::Player* SurakartaServer::Opponent(const Player& player) {
 }
 
 SurakartaPlayer SurakartaServer::ColorOf(const Player& player) const {
-    return player.color == "BLACK" ? SurakartaPlayer::BLACK : player.color == "WHITE" ? SurakartaPlayer::WHITE : SurakartaPlayer::NONE;
+    return player.color == "BLACK" ? SurakartaPlayer::BLACK : player.color == "WHITE" ? SurakartaPlayer::WHITE
+                                                                                      : SurakartaPlayer::NONE;
 }
 
 void SurakartaServer::Send(QTcpSocket* socket, const NetworkData& data, int step) {
@@ -78,24 +81,24 @@ void SurakartaServer::Receive(QTcpSocket* socket, NetworkData data) {
     if (!player)
         return;
     switch (data.op) {
-    case OPCODE::READY_OP:
-        Ready(*player, data);
-        break;
-    case OPCODE::MOVE_OP:
-        Move(*player, data);
-        break;
-    case OPCODE::RESIGN_OP:
-        Resign(*player);
-        break;
-    case OPCODE::LEAVE_OP:
-        socket->disconnectFromHost();  // Leave() follows when the connection closes
-        break;
-    case OPCODE::CHAT_OP:
-        if (Player* other = Opponent(*player); other && player->ready)
-            Send(other->socket, data);
-        break;
-    default:
-        break;
+        case OPCODE::READY_OP:
+            Ready(*player, data);
+            break;
+        case OPCODE::MOVE_OP:
+            Move(*player, data);
+            break;
+        case OPCODE::RESIGN_OP:
+            Resign(*player);
+            break;
+        case OPCODE::LEAVE_OP:
+            socket->disconnectFromHost();  // Leave() follows when the connection closes
+            break;
+        case OPCODE::CHAT_OP:
+            if (Player* other = Opponent(*player); other && player->ready)
+                Send(other->socket, data);
+            break;
+        default:
+            break;
     }
 }
 

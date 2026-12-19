@@ -14,7 +14,7 @@
 /// time and the record, and tells both how the game ended (the course protocol).
 class SurakartaServer : public QObject {
     Q_OBJECT
-public:
+   public:
     struct Options {
         unsigned int board_size = 6;
         unsigned int max_no_capture_round = 40;
@@ -27,11 +27,11 @@ public:
     quint16 Port() const { return server_->serverPort(); }
     bool Playing() const { return state_.has_value(); }
 
-signals:
+   signals:
     /// quit_when_empty: the last client has left after a game.
     void finished();
 
-private:
+   private:
     struct Player {
         QTcpSocket* socket;
         QString name;
@@ -60,7 +60,7 @@ private:
     Options options_;
     NetworkServer* server_;
     QTimer timer_;
-    QList<Player> players_;  // connected clients, at most two
+    QList<Player> players_;                // connected clients, at most two
     std::optional<SurakartaState> state_;  // the game being played
     GameRecord record_{"server"};
     NetworkLog log_{"server"};

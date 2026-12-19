@@ -12,7 +12,9 @@ inline constexpr unsigned int kSceneSize = 800;
 inline constexpr unsigned int kGap = 200;
 
 /// Distance on screen between neighbouring squares of a board_size x board_size board.
-constexpr unsigned int SquareSize(unsigned int board_size) { return (kSceneSize - 2 * kGap) / (board_size - 1); }
+constexpr unsigned int SquareSize(unsigned int board_size) {
+    return (kSceneSize - 2 * kGap) / (board_size - 1);
+}
 
 inline QPointF SquareCentre(SurakartaPosition p, unsigned int board_size) {
     return QPointF(kGap + p.x * SquareSize(board_size), kGap + p.y * SquareSize(board_size));
@@ -39,12 +41,11 @@ inline SurakartaPosition StringToPosition(const QString& s) {
     return SurakartaPosition(s.at(0).unicode() - 'A', row - 1);
 }
 
-inline QString player2str(SurakartaPlayer pl)
-{
+inline QString player2str(SurakartaPlayer pl) {
     QString player;
-    if(pl == PieceColor::BLACK)
+    if (pl == PieceColor::BLACK)
         player = "BLACK";
-    else if(pl == PieceColor::WHITE)
+    else if (pl == PieceColor::WHITE)
         player = "WHITE";
     else
         player = "NONE";
@@ -53,22 +54,22 @@ inline QString player2str(SurakartaPlayer pl)
 
 inline QString endReason2String(SurakartaEndReason endReason) {
     switch (endReason) {
-    case SurakartaEndReason::NONE:
-        return "NONE";
-    case SurakartaEndReason::STALEMATE:
-        return "STALEMATE";
-    case SurakartaEndReason::CHECKMATE:
-        return "CHECKMATE";
-    case SurakartaEndReason::TRAPPED:
-        return "TRAPPED";
-    case SurakartaEndReason::RESIGN:
-        return "RESIGN";
-    case SurakartaEndReason::TIMEOUT:
-        return "TIMEOUT";
-    case SurakartaEndReason:: ILLIGAL_MOVE:
-        return "ILLEGAL_MOVE";
-    default:
-        return "UNKNOWN";
+        case SurakartaEndReason::NONE:
+            return "NONE";
+        case SurakartaEndReason::STALEMATE:
+            return "STALEMATE";
+        case SurakartaEndReason::CHECKMATE:
+            return "CHECKMATE";
+        case SurakartaEndReason::TRAPPED:
+            return "TRAPPED";
+        case SurakartaEndReason::RESIGN:
+            return "RESIGN";
+        case SurakartaEndReason::TIMEOUT:
+            return "TIMEOUT";
+        case SurakartaEndReason::ILLIGAL_MOVE:
+            return "ILLEGAL_MOVE";
+        default:
+            return "UNKNOWN";
     }
 }
-#endif // SURAKARTACOMMON_H
+#endif  // SURAKARTACOMMON_H

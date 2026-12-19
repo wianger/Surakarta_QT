@@ -9,7 +9,7 @@
 
 class TestPrograms : public QObject {
     Q_OBJECT
-private slots:
+   private slots:
     void games() {
         for (int g = 0; g < 5; g++) {
             QTemporaryDir dir;

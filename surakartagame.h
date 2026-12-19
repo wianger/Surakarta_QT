@@ -1,17 +1,17 @@
 #ifndef SURAKARTAGAME_H
 #define SURAKARTAGAME_H
 
-#include "surakartaboard.h"
 #include <QPainterPath>
 #include <QVariantAnimation>
+#include "surakartaboard.h"
 
-class SurakartaGame: public QObject{
+class SurakartaGame : public QObject {
     Q_OBJECT
-public:
-    SurakartaGame(QWidget *parent, unsigned int board_size, unsigned int max_no_capture_round)
-        :board_(std::make_shared<SurakartaBoard>(board_size, parent)),
-        state_(board_size, max_no_capture_round),
-        animation_(new QVariantAnimation(this)) {
+   public:
+    SurakartaGame(QWidget* parent, unsigned int board_size, unsigned int max_no_capture_round)
+        : board_(std::make_shared<SurakartaBoard>(board_size, parent)),
+          state_(board_size, max_no_capture_round),
+          animation_(new QVariantAnimation(this)) {
         animation_->setStartValue(0.0);
         animation_->setEndValue(1.0);
         connect(animation_, &QVariantAnimation::valueChanged, this, [this](const QVariant& v) {
@@ -20,7 +20,6 @@ public:
         });
         connect(animation_, &QVariantAnimation::finished, this, &SurakartaGame::FinishAnimation);
     }
-
 
     /// Draws the board and the pieces of the opening position.
     void StartGame();
@@ -42,7 +41,7 @@ public:
     void FinishAnimation();
     std::shared_ptr<SurakartaBoard> board_;
 
-private:
+   private:
     SurakartaState state_;
     /// The on-screen path through `squares`: straight between neighbours, a 3/4 circle around a
     /// corner where the loop leaves the board.
@@ -54,8 +53,8 @@ private:
     QPainterPath route_;
     std::shared_ptr<SurakartaPiece> moving_;    // the piece being animated
     std::shared_ptr<SurakartaPiece> captured_;  // shown until the capturing piece arrives
-public:
+   public:
     QString player;
 };
 
-#endif // SURAKARTAGAME_H
+#endif  // SURAKARTAGAME_H

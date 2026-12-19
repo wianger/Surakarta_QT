@@ -5,7 +5,7 @@
 #include <random>
 
 class GlobalRandomGenerator {
-public:
+   public:
     static std::mt19937& getInstance() {
         static std::mt19937 generator(getSeedFromEnvironment());
         return generator;
@@ -13,7 +13,7 @@ public:
 
     static void setSeed(unsigned int seed) { getInstance().seed(seed); }
 
-private:
+   private:
     static unsigned int getSeedFromEnvironment() {
         const char* seedStr = std::getenv("CUSTOM_SEED");
         if (seedStr != nullptr) {
@@ -29,4 +29,4 @@ private:
     }
 };
 
-#endif // GLOBALRANDOMGENERATOR_H
+#endif  // GLOBALRANDOMGENERATOR_H

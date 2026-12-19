@@ -6,20 +6,20 @@
 
 QString OpName(OPCODE op) {
     switch (op) {
-    case OPCODE::READY_OP:
-        return "READY_OP";
-    case OPCODE::MOVE_OP:
-        return "MOVE_OP";
-    case OPCODE::RESIGN_OP:
-        return "RESIGN_OP";
-    case OPCODE::REJECT_OP:
-        return "REJECT_OP";
-    case OPCODE::LEAVE_OP:
-        return "LEAVE_OP";
-    case OPCODE::CHAT_OP:
-        return "CHAT_OP";
-    case OPCODE::END_OP:
-        return "END_OP";
+        case OPCODE::READY_OP:
+            return "READY_OP";
+        case OPCODE::MOVE_OP:
+            return "MOVE_OP";
+        case OPCODE::RESIGN_OP:
+            return "RESIGN_OP";
+        case OPCODE::REJECT_OP:
+            return "REJECT_OP";
+        case OPCODE::LEAVE_OP:
+            return "LEAVE_OP";
+        case OPCODE::CHAT_OP:
+            return "CHAT_OP";
+        case OPCODE::END_OP:
+            return "END_OP";
     }
     return QString::number(static_cast<int>(op));
 }
@@ -50,4 +50,6 @@ void NetworkLog::Message(unsigned int step, bool sent, const QString& peer, cons
              .arg(sent ? "SEND" : "RECV", peer, OpName(data.op), field(data.data1), field(data.data2), field(data.data3)));
 }
 
-void NetworkLog::Note(const QString& text) { Line("# " + text); }
+void NetworkLog::Note(const QString& text) {
+    Line("# " + text);
+}

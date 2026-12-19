@@ -19,14 +19,14 @@ unsigned int SurakartaState::Count(PieceColor color) const {
 SurakartaPosition SurakartaState::LoopSquare(unsigned int ring, unsigned int k) const {
     const unsigned int n = size_, far = n - 1 - ring, j = k % n;
     switch (k / n) {
-    case 0:
-        return {ring, j};
-    case 1:
-        return {j, far};
-    case 2:
-        return {far, n - 1 - j};
-    default:
-        return {n - 1 - j, ring};
+        case 0:
+            return {ring, j};
+        case 1:
+            return {j, far};
+        case 2:
+            return {far, n - 1 - j};
+        default:
+            return {n - 1 - j, ring};
     }
 }
 
@@ -111,7 +111,8 @@ std::pair<SurakartaEndReason, SurakartaPlayer> SurakartaState::JudgeEnd(Surakart
         return {SurakartaEndReason::CHECKMATE, player};
 
     if (!capture && info_.num_round_ - info_.last_captured_round_ >= max_no_capture_round_) {
-        const SurakartaPlayer leader = own > other ? player : own < other ? opponent : SurakartaPlayer::NONE;
+        const SurakartaPlayer leader = own > other ? player : own < other ? opponent
+                                                                          : SurakartaPlayer::NONE;
         return {SurakartaEndReason::STALEMATE, leader};
     }
     return {SurakartaEndReason::NONE, SurakartaPlayer::NONE};

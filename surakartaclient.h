@@ -13,16 +13,16 @@
 /// lets the AI play every move, writes the record and leaves after one game.
 class SurakartaClient : public QObject {
     Q_OBJECT
-public:
+   public:
     /// `color` is "BLACK", "WHITE" or "" (the server decides).
     SurakartaClient(QString name, QString color, QObject* parent = nullptr);
     void Connect(const QString& host, quint16 port);
 
-signals:
+   signals:
     /// The game is over and the record written (0), or it could not be played (1).
     void finished(int code);
 
-private:
+   private:
     void Receive(NetworkData data);
     void Send(const NetworkData& data);
     void Play();  // the AI's move, if it is our turn

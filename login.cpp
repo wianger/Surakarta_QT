@@ -1,23 +1,19 @@
 #include "login.h"
-#include "ui_login.h"
 #include <QMessageBox>
 #include <QRegularExpression>
 #include "mainwindow.h"
+#include "ui_login.h"
 
-Login::Login(QWidget *parent)
-    : QDialog(parent)
-    , ui(new Ui::Login)
-{
+Login::Login(QWidget* parent)
+    : QDialog(parent), ui(new Ui::Login) {
     ui->setupUi(this);
 }
 
-Login::~Login()
-{
+Login::~Login() {
     delete ui;
 }
 
-void Login::on_Confirm_clicked()
-{
+void Login::on_Confirm_clicked() {
     static const QRegularExpression name("^[A-Za-z0-9_]+$");
     const QString user = ui->UsernameEdit->text(), player = ui->PlayerEdit->text(), room = ui->RoomEdit->text(),
                   port = ui->PortEdit->text(), ip = ui->IPEdit->text();
@@ -40,7 +36,7 @@ void Login::on_Confirm_clicked()
     }
     accept();
     // Online games use the protocol's board, time and limit: no settings to choose.
-    auto *w = new MainWindow;
+    auto* w = new MainWindow;
     w->setAttribute(Qt::WA_DeleteOnClose);
     w->SetNetInfo(user, player, room, port, ip);
     w->SetNet(true);

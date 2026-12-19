@@ -11,7 +11,9 @@ namespace {
 
 using Reason = SurakartaIllegalMoveReason;
 
-SurakartaMove M(unsigned fx, unsigned fy, unsigned tx, unsigned ty, PieceColor p) { return SurakartaMove({fx, fy}, {tx, ty}, p); }
+SurakartaMove M(unsigned fx, unsigned fy, unsigned tx, unsigned ty, PieceColor p) {
+    return SurakartaMove({fx, fy}, {tx, ty}, p);
+}
 
 // A random legal move, a capture half of the time when there is one (so games end).
 SurakartaMove RandomMove(const SurakartaState& s, std::mt19937& rng) {
@@ -41,7 +43,7 @@ bool Adjacent(SurakartaPosition a, SurakartaPosition b, unsigned n) {
 
 class TestCore : public QObject {
     Q_OBJECT
-private slots:
+   private slots:
     void opening() {
         for (unsigned n : {4u, 6u, 8u, 10u}) {
             const SurakartaState s(n, 40);
@@ -128,7 +130,7 @@ private slots:
     }
 
     void endings() {
-        {   // a quiet move at the limit ends the game; equal pieces: no winner
+        {  // a quiet move at the limit ends the game; equal pieces: no winner
             SurakartaState s(6, 3);
             QCOMPARE(s.Move(M(0, 1, 0, 2, PieceColor::BLACK)).end_reason_, SurakartaEndReason::NONE);
             QCOMPARE(s.Move(M(0, 4, 0, 3, PieceColor::WHITE)).end_reason_, SurakartaEndReason::NONE);
@@ -138,7 +140,7 @@ private slots:
             QCOMPARE(s.MovesPlayed(), 3u);
             QCOMPARE(s.Move(M(1, 4, 1, 3, PieceColor::WHITE)).move_reason_, Reason::GAME_ALREADY_END);
         }
-        {   // an illegal move loses and leaves the board as it was
+        {  // an illegal move loses and leaves the board as it was
             SurakartaState s(6, 40);
             const auto r = s.Move(M(0, 1, 0, 3, PieceColor::BLACK));
             QCOMPARE(r.end_reason_, SurakartaEndReason::ILLIGAL_MOVE);
@@ -146,11 +148,11 @@ private slots:
             QCOMPARE(s.At({0, 1}), PieceColor::BLACK);
             QCOMPARE(s.MovesPlayed(), 1u);
         }
-        {   // a move out of turn: the one who moved loses
+        {  // a move out of turn: the one who moved loses
             SurakartaState s(6, 40);
             QCOMPARE(s.Move(M(0, 4, 0, 3, PieceColor::WHITE)).winner_, PieceColor::BLACK);
         }
-        {   // resignation and timeout come from outside the board
+        {  // resignation and timeout come from outside the board
             SurakartaState s(6, 40);
             s.Move(M(0, 1, 0, 2, PieceColor::BLACK));
             s.End(SurakartaEndReason::RESIGN, PieceColor::BLACK);

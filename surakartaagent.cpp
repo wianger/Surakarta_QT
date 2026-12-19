@@ -12,7 +12,9 @@ constexpr int kMobility = 2;                   // one legal move
 constexpr unsigned int kMobilityMaxBoard = 6;  // measured: mobility helps on 6x6, loses depth on 10x10
 constexpr std::size_t kTableSize = 1 << 20;
 
-PieceColor Opponent(PieceColor color) { return color == PieceColor::BLACK ? PieceColor::WHITE : PieceColor::BLACK; }
+PieceColor Opponent(PieceColor color) {
+    return color == PieceColor::BLACK ? PieceColor::WHITE : PieceColor::BLACK;
+}
 
 int Material(const std::vector<PieceColor>& cells, PieceColor color) {
     return static_cast<int>(std::count(cells.begin(), cells.end(), color)) -
@@ -143,11 +145,11 @@ int SurakartaAgent::Quiesce(Cells& cells, PieceColor color, int ply, int alpha, 
     return best;
 }
 
-int SurakartaAgent::Child(Cells& cells, std::uint64_t key, const Step& m, PieceColor color, int depth, int ply,
-                          unsigned int quiet, int alpha, int beta) {
+int SurakartaAgent::Child(Cells& cells, std::uint64_t key, const Step& m, PieceColor color, int depth, int ply, unsigned int quiet, int alpha, int beta) {
     if (!m.capture && quiet >= max_quiet_) {  // this move ends the game: more pieces wins
         const int diff = Material(cells, color);
-        return diff > 0 ? kWin - ply - 1 : diff < 0 ? -kWin + ply + 1 : 0;
+        return diff > 0 ? kWin - ply - 1 : diff < 0 ? -kWin + ply + 1
+                                                    : 0;
     }
     const int c = color == PieceColor::BLACK;
     std::uint64_t child = key ^ zobrist_.back() ^ zobrist_[2 * m.from + c] ^ zobrist_[2 * m.to + c];
@@ -156,8 +158,7 @@ int SurakartaAgent::Child(Cells& cells, std::uint64_t key, const Step& m, PieceC
     return -Search(cells, child, Opponent(color), depth - 1, ply + 1, m.capture ? 1 : quiet + 1, -beta, -alpha);
 }
 
-int SurakartaAgent::Search(Cells& cells, std::uint64_t key, PieceColor color, int depth, int ply, unsigned int quiet,
-                           int alpha, int beta) {
+int SurakartaAgent::Search(Cells& cells, std::uint64_t key, PieceColor color, int depth, int ply, unsigned int quiet, int alpha, int beta) {
     CheckTime();
     if (std::count(cells.begin(), cells.end(), color) == 0)  // the last move took our last piece
         return -kWin + ply;
@@ -204,7 +205,9 @@ int SurakartaAgent::Search(Cells& cells, std::uint64_t key, PieceColor color, in
             break;
     }
     slot = {slot_key, best, depth,
-            best <= original_alpha ? Entry::UPPER : best >= beta ? Entry::LOWER : Entry::EXACT, best_move};
+            best <= original_alpha ? Entry::UPPER : best >= beta ? Entry::LOWER
+                                                                 : Entry::EXACT,
+            best_move};
     return best;
 }
 

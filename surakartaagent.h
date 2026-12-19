@@ -11,7 +11,7 @@
 /// out, with quiescence search on captures, a transposition table, and an evaluation of
 /// material (plus mobility up to 6 x 6). Not thread-safe: one search at a time per agent.
 class SurakartaAgent {
-public:
+   public:
     explicit SurakartaAgent(std::chrono::milliseconds time_budget = std::chrono::milliseconds(200));
 
     /// A move for the player whose turn it is; any move if none is legal (it loses either way).
@@ -19,7 +19,7 @@ public:
 
     std::chrono::milliseconds time_budget_;  // per move
 
-private:
+   private:
     using Cells = std::vector<PieceColor>;  // the board, square x * n + y
     struct Step {
         unsigned int from, to;
@@ -28,7 +28,9 @@ private:
     struct Entry {  // transposition table slot
         std::uint64_t key = 0;
         int score = 0, depth = -1;
-        enum : std::uint8_t { EXACT, LOWER, UPPER } bound = EXACT;
+        enum : std::uint8_t { EXACT,
+                              LOWER,
+                              UPPER } bound = EXACT;
         Step best{0, 0, false};
     };
     struct Timeout {};

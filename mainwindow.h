@@ -2,18 +2,18 @@
 #define MAINWINDOW_H
 
 #pragma once
-#include <QMainWindow>
-#include <surakartagame.h>
-#include <QTimer>
-#include <QMessageBox>
-#include "NetworkLibrary/networksocket.h"
-#include "surakartaagent.h"
-#include <QFile>
-#include <QStringList>
-#include <limits>
 #include <settings.h>
+#include <surakartagame.h>
+#include <QFile>
+#include <QMainWindow>
+#include <QMessageBox>
+#include <QStringList>
+#include <QTimer>
+#include <limits>
+#include "NetworkLibrary/networksocket.h"
 #include "gamerecord.h"
 #include "networklog.h"
+#include "surakartaagent.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -25,13 +25,11 @@ QT_END_NAMESPACE
 inline constexpr int kOnlineThinkMs = 1000;
 inline constexpr int kLocalThinkMs = 500;
 
-class MainWindow : public QMainWindow
-{
+class MainWindow : public QMainWindow {
     Q_OBJECT
 
-public:
-    MainWindow(unsigned int b = kDefaultBoardSize, unsigned int c = kDefaultCountdown,
-               unsigned int round = kDefaultMaxNoCaptureRound, QWidget *parent = nullptr);
+   public:
+    MainWindow(unsigned int b = kDefaultBoardSize, unsigned int c = kDefaultCountdown, unsigned int round = kDefaultMaxNoCaptureRound, QWidget* parent = nullptr);
     ~MainWindow();
     void updatePlayerInfo();
     /// Ends the game: records the result, finishes the record file and shows the settlement.
@@ -55,7 +53,12 @@ public:
     void finishRecord(SurakartaEndReason reason);
     void SetNetInfo(QString, QString, QString, QString, QString);
     /// Online the server keeps time: no local countdown until READY_OP.
-    void SetNet(bool t) { is_net = t; think_ms_ = t ? kOnlineThinkMs : kLocalThinkMs; if (t) timer->stop(); }
+    void SetNet(bool t) {
+        is_net = t;
+        think_ms_ = t ? kOnlineThinkMs : kLocalThinkMs;
+        if (t)
+            timer->stop();
+    }
     void play();
     /// The game as the rules see it.
     const SurakartaState& State() const { return game->State(); }
@@ -63,17 +66,17 @@ public:
     void SetThinkTime(int ms) { think_ms_ = ms; }
     bool Thinking() const { return thinking_; }
 
-private:
-    Ui::MainWindow *ui;
-    SurakartaGame *game;
+   private:
+    Ui::MainWindow* ui;
+    SurakartaGame* game;
     unsigned int restTime;
     unsigned int board_size_, countdown_, max_no_capture_round_;  // this window's games
     QTimer *timer, *_play, *_ai;
-    NetworkSocket *socket;
+    NetworkSocket* socket;
     std::shared_ptr<SurakartaAgent> agent_ = std::make_shared<SurakartaAgent>();  // shared with its search thread
-    bool thinking_ = false;  // a search is running
+    bool thinking_ = false;                                                       // a search is running
     int think_ms_ = kLocalThinkMs;
-    quint64 game_id_ = 0;    // changes with every new game, so a late search result is dropped
+    quint64 game_id_ = 0;  // changes with every new game, so a late search result is dropped
     int _port;
     QString _ip = "127.0.0.1", _username, _room;
     bool is_ai = false, is_net = false, file_open = false, is_appear = false;
@@ -82,8 +85,7 @@ private:
     QStringList replay_;  // the record's moves ("A1-B2") while replaying
     qsizetype step = 0;   // moves of replay_ shown on the board
 
-
-private slots:
+   private slots:
     void aiMove();
     void updateCountdown();
     void onSendMsgClicked();
@@ -98,4 +100,4 @@ private slots:
     void onMoveClicked();
 };
 
-#endif // MAINWINDOW_H
+#endif  // MAINWINDOW_H

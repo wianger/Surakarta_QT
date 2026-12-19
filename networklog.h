@@ -8,13 +8,13 @@
 /// Beijing time, move number, SEND or RECV, the peer's IP, the op and its three data fields.
 /// Lines go to log/<role>/Team_7.log (appended) and to standard output.
 class NetworkLog {
-public:
+   public:
     explicit NetworkLog(const QString& role);
     void Message(unsigned int step, bool sent, const QString& peer, const NetworkData& data);
     /// Anything else worth knowing when something goes wrong.
     void Note(const QString& text);
 
-private:
+   private:
     void Line(const QString& text);
     QFile file_;
 };
