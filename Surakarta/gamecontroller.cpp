@@ -21,7 +21,7 @@ int Index(SurakartaPosition p, unsigned int n) {
 GameController::GameController(QObject* parent) : GameController(".", parent) {}
 
 GameController::GameController(const QString& folder, QObject* parent)
-    : QObject(parent), folder_(folder), record_("client", folder), session_(new OnlineSession(folder, this)) {
+    : QObject(parent), record_("client", folder), session_(new OnlineSession(folder, this)) {
     clock_.setInterval(1000);
     connect(&clock_, &QTimer::timeout, this, &GameController::Tick);
     connect(session_, &OnlineSession::message, this, [this](bool sent, const NetworkData& d) {
@@ -434,7 +434,14 @@ bool GameController::startReplay() {
         emit notice("The game record has no moves.");
         return false;
     }
-    const unsigned int n = state_ ? state_->Size() : kDefaultBoardSize;  // the size of the last game here
+    // A record does not say its board's size: the last game's here if the moves fit on it (most
+    // likely its own record), otherwise the smallest even size they fit on, 6 at least.
+    unsigned int needed = 0;
+    for (const SurakartaMove& m : moves)
+        needed = std::max({needed, m.from.x + 1, m.from.y + 1, m.to.x + 1, m.to.y + 1});
+    unsigned int n = std::max(kDefaultBoardSize, needed + needed % 2);
+    if (state_ && state_->Size() >= needed)
+        n = state_->Size();
     if (mode_ == Online)
         session_->Leave();
     mode_ = Replay;

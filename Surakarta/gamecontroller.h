@@ -136,7 +136,6 @@ class GameController : public QObject {
     QStringListModel messages_;
     std::vector<SurakartaMove> replay_;
     std::size_t replay_step_ = 0;
-    QString folder_;
     GameRecord record_;
     OnlineSession* session_;
     QTimer clock_;

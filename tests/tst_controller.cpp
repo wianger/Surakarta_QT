@@ -142,6 +142,31 @@ class TestController : public QObject {
         QCOMPARE(reset.count(), 0);
     }
 
+    // A record does not say its board's size: replayed after a restart (no last game), an 8 x 8
+    // record goes on an 8 x 8 board, a 6 x 6 one on 6 x 6.
+    void replaySize() {
+        {
+            GameController g(dir_.path(), nullptr);
+            g.startLocal(8, 30, 40);
+            Click(g, SurakartaMove({7, 1}, {7, 2}, PieceColor::BLACK));  // H2-H3
+            g.resign();
+        }
+        GameController fresh(dir_.path(), nullptr);
+        QVERIFY(fresh.startReplay());
+        QCOMPARE(fresh.boardSize(), 8);
+        fresh.replayGo(1);
+        QCOMPARE(fresh.State()->At({7, 2}), PieceColor::BLACK);
+        {
+            GameController g(dir_.path(), nullptr);
+            g.startLocal(6, 30, 40);
+            Click(g, SurakartaMove({0, 1}, {0, 2}, PieceColor::BLACK));
+            g.resign();
+        }
+        GameController again(dir_.path(), nullptr);
+        QVERIFY(again.startReplay());
+        QCOMPARE(again.boardSize(), 6);
+    }
+
     void resignAndTimeout() {
         GameController g(dir_.path(), nullptr);
         g.startLocal(6, 30, 40);
