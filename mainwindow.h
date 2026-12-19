@@ -12,14 +12,13 @@
 #include <QStringList>
 #include <limits>
 #include <settings.h>
+#include "gamerecord.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
 class MainWindow;
 }
 QT_END_NAMESPACE
-
-inline constexpr const char* kTeam = "Team_7";  // names the record file: record/client/Team_7.txt
 
 class MainWindow : public QMainWindow
 {

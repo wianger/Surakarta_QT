@@ -148,7 +148,9 @@ SurakartaMoveResponse SurakartaState::Move(const SurakartaMove& move) {
     if (info_.IsEnd())
         return {SurakartaIllegalMoveReason::GAME_ALREADY_END, info_.end_reason_, info_.winner_};
     const SurakartaIllegalMoveReason reason = JudgeMove(move);
-    const auto [end_reason, winner] = JudgeEnd(reason);
+    auto [end_reason, winner] = JudgeEnd(reason);
+    if (reason == SurakartaIllegalMoveReason::NOT_PLAYER_TURN && move.player != SurakartaPlayer::NONE)
+        winner = ReverseColor(move.player);  // the player who moved out of turn loses
     if (IsLegalMoveReason(reason)) {
         Cell(move.to) = Cell(move.from);
         Cell(move.from) = PieceColor::NONE;

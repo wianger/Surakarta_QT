@@ -24,7 +24,7 @@ MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned 
     connect(socket, &NetworkSocket::receive, this, &MainWindow::receiveMessage);
     connect(ui->send_msg, &QPushButton::clicked, this, &MainWindow::onSendMsgClicked);
     QDir().mkpath("record/client");  // the record path the course's test scripts read
-    file.setFileName("record/client/" + QString(kTeam) + ".txt");
+    file.setFileName(GameRecord("client").FileName());
     if(!is_net)
         timer->start(1000);
 }

@@ -20,8 +20,13 @@ inline QString PositionToString(const SurakartaPosition& p) {
     return QChar(char('A' + p.x)) + QString::number(p.y + 1);
 }
 
+/// Off the board (and so an illegal move) for anything that is not a letter and a number.
 inline SurakartaPosition StringToPosition(const QString& s) {
-    return SurakartaPosition(s.at(0).toLatin1() - 'A', s.mid(1).toUInt() - 1);
+    bool ok = false;
+    const unsigned int row = s.mid(1).toUInt(&ok);
+    if (s.size() < 2 || s.at(0) < QChar('A') || s.at(0) > QChar('Z') || !ok || row == 0)
+        return SurakartaPosition(-1, -1);
+    return SurakartaPosition(s.at(0).unicode() - 'A', row - 1);
 }
 
 inline QString player2str(SurakartaPlayer pl)

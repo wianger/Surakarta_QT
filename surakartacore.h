@@ -136,7 +136,8 @@ public:
     std::vector<SurakartaPosition> CaptureRoute(SurakartaPosition from, SurakartaPosition to) const;
 
     /// Judges the move, plays it if legal and moves on to the next turn, or ends the game.
-    /// An illegal move ends the game: the opponent wins and the board is left as it was.
+    /// An illegal move ends the game: the board is left as it was and the player who made it
+    /// loses (a move out of turn included).
     SurakartaMoveResponse Move(const SurakartaMove& move);
     /// Ends the game for a reason outside the board: a resignation or a timeout.
     void End(SurakartaEndReason reason, SurakartaPlayer winner);

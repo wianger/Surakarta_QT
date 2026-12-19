@@ -13,6 +13,7 @@ SOURCES += \
     ../NetworkLibrary/networkserver.cpp \
     ../NetworkLibrary/networksocket.cpp \
     choose.cpp \
+    gamerecord.cpp \
     login.cpp \
     main.cpp \
     mainwindow.cpp \
@@ -30,6 +31,7 @@ HEADERS += \
     ../NetworkLibrary/networksocket.h \
     GlobalRandomGenerator.h \
     choose.h \
+    gamerecord.h \
     login.h \
     mainwindow.h \
     settings.h \
