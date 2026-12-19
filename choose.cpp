@@ -19,7 +19,7 @@ Choose::~Choose()
 void Choose::on_Local_clicked()
 {
     accept();
-    Settings settings;
+    Settings settings(kDefaultBoardSize, kDefaultCountdown, kDefaultMaxNoCaptureRound);
     if (!settings.exec())
         return;
     auto *w = new MainWindow(settings.boardsize, settings.countdown, settings.round);

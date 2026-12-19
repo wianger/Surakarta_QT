@@ -8,9 +8,9 @@
 class SurakartaGame: public QObject{
     Q_OBJECT
 public:
-    SurakartaGame(QWidget *parent = nullptr)
-        :board_(std::make_shared<SurakartaBoard>(parent)),
-        state_(BOARDSIZE, MAX_NO_CAPTURE_ROUND),
+    SurakartaGame(QWidget *parent, unsigned int board_size, unsigned int max_no_capture_round)
+        :board_(std::make_shared<SurakartaBoard>(board_size, parent)),
+        state_(board_size, max_no_capture_round),
         animation_(new QVariantAnimation(this)) {
         animation_->setStartValue(0.0);
         animation_->setEndValue(1.0);

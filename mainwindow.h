@@ -58,6 +58,7 @@ private:
     Ui::MainWindow *ui;
     SurakartaGame *game;
     unsigned int restTime;
+    unsigned int board_size_, countdown_, max_no_capture_round_;  // this window's games
     QTimer *timer, *_play, *_ai;
     NetworkSocket *socket;
     SurakartaAgent *agent;

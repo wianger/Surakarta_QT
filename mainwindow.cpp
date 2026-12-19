@@ -9,12 +9,10 @@ MainWindow::MainWindow(unsigned int boardsize, unsigned int countdown, unsigned 
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
     , restTime(countdown)
+    , board_size_(boardsize), countdown_(countdown), max_no_capture_round_(round)
     , timer(new QTimer(this)), _play(new QTimer(this)), _ai(new QTimer(this))
     , socket(new NetworkSocket(new QTcpSocket(this), this))
 {
-    BOARDSIZE = boardsize;
-    MAX_NO_CAPTURE_ROUND = round;
-    CountDown = countdown;
     ui->setupUi(this);
     newGame();
     connect(timer, &QTimer::timeout, this, &MainWindow::updateCountdown);
@@ -40,7 +38,7 @@ void MainWindow::Move(SurakartaMove move, bool mine)
     if (is_net && mine)  // the opponent's moves come from the server: not sent back
         sendMessage(data.op, data.data1, data.data2, "");
     game->Move(move);
-    restTime = CountDown;
+    restTime = countdown_;
     ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
     timer->start(1000);
     updatePlayerInfo();
@@ -138,27 +136,26 @@ void MainWindow::endGame()
 void MainWindow::newGame()
 {
     // A fresh board widget, game and agent; the board's signals belong to the new widget.
-    game = new SurakartaGame(ui->centralwidget);
-    game->board_->setGeometry(0, 0, SIZE + 10, SIZE + 10);
+    game = new SurakartaGame(ui->centralwidget, board_size_, max_no_capture_round_);
+    game->board_->setGeometry(0, 0, kSceneSize + 10, kSceneSize + 10);
     game->board_->show();
     game->StartGame();
     agent = new SurakartaAgent;
     connect(game->board_.get(), &SurakartaBoard::promt, this, &MainWindow::onPromptClicked);
     connect(game->board_.get(), &SurakartaBoard::cancle, this, &MainWindow::canclePrompt);
     connect(game->board_.get(), &SurakartaBoard::move, this, &MainWindow::onMoveClicked);
-    SurakartaBoard::selected_num = 0;
     updatePlayerInfo();
 }
 
 void MainWindow::restartGame()
 {
     if (!is_net) {  // locally, the board size and limits may change between games
-        Settings dialog;
+        Settings dialog(board_size_, countdown_, max_no_capture_round_);
         if (!dialog.exec())
             return;
-        BOARDSIZE = dialog.boardsize;
-        CountDown = dialog.countdown;
-        MAX_NO_CAPTURE_ROUND = dialog.round;
+        board_size_ = dialog.boardsize;
+        countdown_ = dialog.countdown;
+        max_no_capture_round_ = dialog.round;
     }
     const QString player = game->player;  // the colour chosen at login, online
     delete agent;
@@ -169,7 +166,7 @@ void MainWindow::restartGame()
     step = 0;
     replay_.clear();
     file_open = false;
-    restTime = CountDown;
+    restTime = countdown_;
     ui->label_2->setText("CountDown : " + QString::number(restTime) + "s");
     if (is_net)
         connected_successfully();  // READY_OP again: the protocol's way to ask for another game
@@ -261,8 +258,8 @@ MainWindow::~MainWindow() {
 
 void MainWindow::onPromptClicked()
 {
-    if(SurakartaBoard::selected_num == 1){
-        for (const SurakartaPosition& p : game->State().Targets(SurakartaBoard::from))
+    if(game->board_->selected_num == 1){
+        for (const SurakartaPosition& p : game->State().Targets(game->board_->from))
             (*game->board_)[p.x][p.y]->SetHighlight(SurakartaPiece::Highlight::TARGET);
         game->board_->scene->update();
     }
@@ -395,16 +392,17 @@ void MainWindow::on_jump_clicked()
 
 void MainWindow::onMoveClicked()
 {
-    SurakartaMove move = SurakartaMove(SurakartaBoard::from, SurakartaBoard::to, game->Info().current_player_);
+    SurakartaBoard& board = *game->board_;
+    SurakartaMove move = SurakartaMove(board.from, board.to, game->Info().current_player_);
     if (is_net && player2str(game->Info().current_player_) != game->player) {
         // Online, only our own pieces in our own turn: drop the selection.
-        for (const SurakartaPosition& p : {SurakartaBoard::from, SurakartaBoard::to})
-            (*game->board_)[p.x][p.y]->setSelect(false);
-        SurakartaBoard::selected_num = 0;
+        for (const SurakartaPosition& p : {board.from, board.to})
+            board[p.x][p.y]->setSelect(false);
+        board.selected_num = 0;
         game->ClearHighlights();
         return;
     }
-    if(SurakartaBoard::selected_num == 2){
+    if(board.selected_num == 2){
         Move(move);
     }
     if(!is_net && game->Info().IsEnd())

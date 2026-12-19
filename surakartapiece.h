@@ -1,20 +1,18 @@
 #ifndef SURAKARTAPIECE_H
 #define SURAKARTAPIECE_H
 
-#include <QGraphicsEllipseItem>
+#include <QGraphicsObject>
 #include <QPainter>
-#include <QGraphicsSceneMouseEvent>
-#include <surakartacommon.h>
+#include "surakartacommon.h"
 
+/// One square of the board on screen: a black or white piece, or an empty square (drawn only
+/// when highlighted).
 class SurakartaPiece : public QGraphicsObject
 {
     Q_OBJECT
 public:
-    SurakartaPiece();
-    SurakartaPiece(unsigned int x, unsigned int y, PieceColor color);
-    SurakartaPiece(SurakartaPosition position, PieceColor color);
+    SurakartaPiece(SurakartaPosition position, PieceColor color, unsigned int board_size);
     void SetPosition(SurakartaPosition position);
-    void SetColor(PieceColor color);
     void setSelect(bool);
     /// How the piece is drawn on top of its colour: the selected piece, or a square it can move to.
     enum class Highlight { NONE, SELECTED, TARGET };
@@ -22,17 +20,16 @@ public:
     SurakartaPosition GetPosition() const;
     PieceColor GetColor() const;
     bool GetSelect() const;
-    QRectF boundingRect() const;
-    void paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *);
+    QRectF boundingRect() const override;
+    void paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *) override;
     void ClearHighlight();
-    QPointF CoorDinate();
 
 private:
     SurakartaPosition position_;
     PieceColor color_;
+    unsigned int board_size_;
     Highlight highlight_ = Highlight::NONE;
-    unsigned int r = 180 / BOARDSIZE;
-    bool is_selected;
+    bool is_selected = false;
 };
 
 #endif // SURAKARTAPIECE_H

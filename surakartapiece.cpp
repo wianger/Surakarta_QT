@@ -1,23 +1,12 @@
 #include "surakartapiece.h"
 
-SurakartaPiece::SurakartaPiece()
-    : position_({0, 0}), color_(PieceColor::NONE), is_selected(false) {}
-
-SurakartaPiece::SurakartaPiece(unsigned int x, unsigned int y, PieceColor color)
-    : position_({x, y}), color_(color), is_selected(false) {}
-
-SurakartaPiece::SurakartaPiece(SurakartaPosition position, PieceColor color)
-    : position_(position), color_(color), is_selected(false) {}
+SurakartaPiece::SurakartaPiece(SurakartaPosition position, PieceColor color, unsigned int board_size)
+    : position_(position), color_(color), board_size_(board_size) {}
 
 void SurakartaPiece::SetPosition(SurakartaPosition position)
 {
     position_ = position;
     prepareGeometryChange();
-}
-
-void SurakartaPiece::SetColor(PieceColor color)
-{
-    color_ = color;
 }
 
 void SurakartaPiece::setSelect(bool t)
@@ -35,10 +24,9 @@ bool SurakartaPiece::GetSelect() const { return is_selected; }
 
 QRectF SurakartaPiece::boundingRect() const
 {
-    unsigned int SQUARE_SIZE = (SIZE - 2 * GAP_SIZE) / (BOARDSIZE - 1);
-    qreal x = GAP_SIZE + position_.x * SQUARE_SIZE - r;
-    qreal y = GAP_SIZE + position_.y * SQUARE_SIZE - r;
-    return QRectF(x, y, 2 * r, 2 * r);
+    const qreal r = 180 / board_size_;  // the piece's radius
+    const QPointF centre = SquareCentre(position_, board_size_);
+    return QRectF(centre.x() - r, centre.y() - r, 2 * r, 2 * r);
 }
 
 void SurakartaPiece::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
@@ -57,11 +45,3 @@ void SurakartaPiece::paint(QPainter *painter, const QStyleOptionGraphicsItem *, 
 }
 
 void SurakartaPiece::ClearHighlight() { highlight_ = Highlight::NONE; }
-
-QPointF SurakartaPiece::CoorDinate()
-{
-    unsigned int SQUARE_SIZE = (SIZE - 2 * GAP_SIZE) / (BOARDSIZE - 1);
-    qreal x = GAP_SIZE + position_.x * SQUARE_SIZE;
-    qreal y = GAP_SIZE + position_.y * SQUARE_SIZE;
-    return QPointF(x, y);
-}

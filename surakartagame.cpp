@@ -5,23 +5,23 @@
 
 QPainterPath DrawLine(unsigned int SQUARE_SIZE, unsigned int var)
 {
-    QRectF rect(GAP_SIZE, GAP_SIZE, SIZE - GAP_SIZE * 2, SIZE - GAP_SIZE * 2);
+    QRectF rect(kGap, kGap, kSceneSize - kGap * 2, kSceneSize - kGap * 2);
     QPainterPath path;
-    path.moveTo(QPointF(GAP_SIZE + SQUARE_SIZE * var, GAP_SIZE));
-    path.lineTo(QPointF(GAP_SIZE + SQUARE_SIZE * var, SIZE - GAP_SIZE));
-    rect.setRect(GAP_SIZE - SQUARE_SIZE * var, SIZE - GAP_SIZE - SQUARE_SIZE * var, SQUARE_SIZE * var * 2, SQUARE_SIZE * var * 2);
+    path.moveTo(QPointF(kGap + SQUARE_SIZE * var, kGap));
+    path.lineTo(QPointF(kGap + SQUARE_SIZE * var, kSceneSize - kGap));
+    rect.setRect(kGap - SQUARE_SIZE * var, kSceneSize - kGap - SQUARE_SIZE * var, SQUARE_SIZE * var * 2, SQUARE_SIZE * var * 2);
     path.arcTo(rect, 0, -270);
     path.arcMoveTo(rect, 90);
-    path.lineTo(SIZE - GAP_SIZE, SIZE - GAP_SIZE - SQUARE_SIZE * var);
-    rect.setRect(SIZE - GAP_SIZE - SQUARE_SIZE * var, SIZE - GAP_SIZE - SQUARE_SIZE * var, SQUARE_SIZE * var * 2, SQUARE_SIZE * var * 2);
+    path.lineTo(kSceneSize - kGap, kSceneSize - kGap - SQUARE_SIZE * var);
+    rect.setRect(kSceneSize - kGap - SQUARE_SIZE * var, kSceneSize - kGap - SQUARE_SIZE * var, SQUARE_SIZE * var * 2, SQUARE_SIZE * var * 2);
     path.arcTo(rect, 90, -270);
     path.arcMoveTo(rect, 180);
-    path.lineTo(SIZE - GAP_SIZE - SQUARE_SIZE * var, GAP_SIZE);
-    rect.setRect(SIZE - GAP_SIZE - SQUARE_SIZE * var, GAP_SIZE - SQUARE_SIZE * var, SQUARE_SIZE * var * 2, SQUARE_SIZE * var * 2);
+    path.lineTo(kSceneSize - kGap - SQUARE_SIZE * var, kGap);
+    rect.setRect(kSceneSize - kGap - SQUARE_SIZE * var, kGap - SQUARE_SIZE * var, SQUARE_SIZE * var * 2, SQUARE_SIZE * var * 2);
     path.arcTo(rect, 180, -270);
     path.arcMoveTo(rect, 270);
-    path.lineTo(GAP_SIZE, GAP_SIZE + SQUARE_SIZE * var);
-    rect.setRect(GAP_SIZE - SQUARE_SIZE * var, GAP_SIZE - SQUARE_SIZE * var, SQUARE_SIZE * var * 2, SQUARE_SIZE * var * 2);
+    path.lineTo(kGap, kGap + SQUARE_SIZE * var);
+    rect.setRect(kGap - SQUARE_SIZE * var, kGap - SQUARE_SIZE * var, SQUARE_SIZE * var * 2, SQUARE_SIZE * var * 2);
     path.arcTo(rect, -90, -270);
     return path;
 }
@@ -31,33 +31,22 @@ void SurakartaGame::StartGame() {
     pen.setWidth(2);
     QBrush brush;
     brush.setColor(Qt::white);
-    QRectF rect(GAP_SIZE, GAP_SIZE, SIZE - GAP_SIZE * 2, SIZE - GAP_SIZE * 2);
+    QRectF rect(kGap, kGap, kSceneSize - kGap * 2, kSceneSize - kGap * 2);
     board_->scene->addRect(rect, pen, brush);
-    unsigned int SQUARE_SIZE = (SIZE - 2 * GAP_SIZE) / (BOARDSIZE - 1);
-    for (unsigned int var = 1; var < BOARDSIZE / 2; ++var) {
-        QPainterPath path = DrawLine(SQUARE_SIZE, var);
-        board_->scene->addPath(path);
-        board_->paths.push_back(path);
-    }
-    for (unsigned int y = 0; y < BOARDSIZE; y++) {
-        for (unsigned int x = 0; x < BOARDSIZE; x++) {
-            (*board_)[x][y] = std::make_shared<SurakartaPiece>(x, y, state_.At({x, y}));
+    const unsigned int n = state_.Size();
+    for (unsigned int var = 1; var < n / 2; ++var)
+        board_->scene->addPath(DrawLine(SquareSize(n), var));
+    for (unsigned int y = 0; y < n; y++) {
+        for (unsigned int x = 0; x < n; x++) {
+            (*board_)[x][y] = std::make_shared<SurakartaPiece>(SurakartaPosition(x, y), state_.At({x, y}), n);
             board_->scene->addItem((*board_)[x][y].get());
         }
     }
 }
 
-namespace {
-
-// Screen centre of a square.
-QPointF Centre(SurakartaPosition p) {
-    const unsigned int square = (SIZE - 2 * GAP_SIZE) / (BOARDSIZE - 1);
-    return QPointF(GAP_SIZE + p.x * square, GAP_SIZE + p.y * square);
-}
-
-}  // namespace
-
 QPainterPath SurakartaGame::RoutePath(const std::vector<SurakartaPosition>& squares) const {
+    const unsigned int n = state_.Size();
+    auto Centre = [n](SurakartaPosition p) { return SquareCentre(p, n); };
     QPainterPath path(Centre(squares.front()));
     for (std::size_t k = 1; k < squares.size(); k++) {
         const SurakartaPosition a = squares[k - 1], b = squares[k];
@@ -68,7 +57,6 @@ QPainterPath SurakartaGame::RoutePath(const std::vector<SurakartaPosition>& squa
         }
         // Around a corner: both ends are `ring` squares from the corner they share; the arc is
         // the 3/4 circle about it that stays outside the board.
-        const unsigned int n = BOARDSIZE;
         const SurakartaPosition corner((a.x == 0 || b.x == 0) ? 0 : n - 1, (a.y == 0 || b.y == 0) ? 0 : n - 1);
         const QPointF c = Centre(corner), pa = Centre(a), pb = Centre(b);
         const qreal r = QLineF(c, pa).length();
@@ -98,7 +86,7 @@ SurakartaMoveResponse SurakartaGame::Move(const SurakartaMove& move) {
         (*board_)[move.from.x][move.from.y]->setSelect(false);
     if (state_.IsInside(move.to))
         (*board_)[move.to.x][move.to.y]->setSelect(false);
-    SurakartaBoard::selected_num = 0;
+    board_->selected_num = 0;
     // The route must be found on the board before the move.
     const std::vector<SurakartaPosition> capture = state_.CaptureRoute(move.from, move.to);
     const SurakartaMoveResponse response = state_.Move(move);
@@ -111,7 +99,7 @@ SurakartaMoveResponse SurakartaGame::Move(const SurakartaMove& move) {
         captured_ = (*board_)[move.to.x][move.to.y];  // stays on the scene until the mover arrives
         (*board_)[move.to.x][move.to.y] = (*board_)[move.from.x][move.from.y];
         (*board_)[move.to.x][move.to.y]->SetPosition(move.to);
-        (*board_)[move.from.x][move.from.y] = std::make_shared<SurakartaPiece>(move.from.x, move.from.y, PieceColor::NONE);
+        (*board_)[move.from.x][move.from.y] = std::make_shared<SurakartaPiece>(move.from, PieceColor::NONE, state_.Size());
         board_->scene->addItem((*board_)[move.from.x][move.from.y].get());
         Animate((*board_)[move.to.x][move.to.y], RoutePath(capture));
     }
@@ -131,11 +119,9 @@ void SurakartaGame::FinishAnimation()
 
 void SurakartaGame::ClearHighlights()
 {
-    for (unsigned int i = 0; i < BOARDSIZE; ++i) {
-        for (unsigned int j = 0; j < BOARDSIZE; ++j) {
-            (*board_)[i][j]->ClearHighlight();
-            board_->scene->update();
-        }
-    }
+    for (auto& column : *board_)
+        for (auto& piece : column)
+            piece->ClearHighlight();
+    board_->scene->update();
 }
 

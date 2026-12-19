@@ -7,14 +7,14 @@ namespace Ui {
 class Settings;
 }
 
-/// Board size, seconds per move and the no-capture limit for a local game; starts from the
-/// values in use (the protocol's defaults at first).
+/// Board size, seconds per move and the no-capture limit for a local game, starting from the
+/// values given.
 class Settings : public QDialog
 {
     Q_OBJECT
 
 public:
-    explicit Settings(QWidget *parent = nullptr);
+    Settings(unsigned int boardsize, unsigned int countdown, unsigned int round, QWidget *parent = nullptr);
     ~Settings();
     unsigned int boardsize, countdown, round;
 

@@ -1,17 +1,10 @@
 #include "surakartaboard.h"
 
-SurakartaBoard::SurakartaBoard(QWidget *parent)
-    : QGraphicsView{parent}{
-    for (unsigned int i = 0; i < BOARDSIZE; i++) {
-        this->push_back(SurakartRow());
-    }
-    scene = new QGraphicsScene(0, 0, SIZE, SIZE);
+SurakartaBoard::SurakartaBoard(unsigned int board_size, QWidget *parent)
+    : QGraphicsView{parent}, vector(board_size, std::vector<std::shared_ptr<SurakartaPiece>>(board_size)) {
+    scene = new QGraphicsScene(0, 0, kSceneSize, kSceneSize, this);
     setScene(scene);
 }
-
-unsigned int SurakartaBoard::selected_num = 0;
-SurakartaPosition SurakartaBoard::from = SurakartaPosition(-1, -1);
-SurakartaPosition SurakartaBoard::to = SurakartaPosition(-1, -1);
 
 void SurakartaBoard::mousePressEvent(QMouseEvent *event)
 {

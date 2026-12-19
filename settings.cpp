@@ -1,11 +1,10 @@
 #include "settings.h"
 #include "ui_settings.h"
 #include <QMessageBox>
-#include "surakartacommon.h"
 
-Settings::Settings(QWidget *parent)
+Settings::Settings(unsigned int boardsize, unsigned int countdown, unsigned int round, QWidget *parent)
     : QDialog(parent)
-    , boardsize(BOARDSIZE), countdown(CountDown), round(MAX_NO_CAPTURE_ROUND)
+    , boardsize(boardsize), countdown(countdown), round(round)
     , ui(new Ui::Settings)
 {
     ui->setupUi(this);

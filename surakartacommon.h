@@ -1,21 +1,26 @@
 #ifndef SURAKARTACOMMON_H
 #define SURAKARTACOMMON_H
 
-// What the Qt side adds to the core: drawing sizes, the settings chosen at start, and text.
+// What the Qt side adds to the core: the protocol's defaults, drawing sizes and text.
 
+#include <QPointF>
 #include <QString>
 #include "surakartacore.h"
 
-#define SIZE 800
-#define GAP_SIZE 200
+// The board on screen: a kSceneSize square scene, its outermost lines kGap in from the edges.
+inline constexpr unsigned int kSceneSize = 800;
+inline constexpr unsigned int kGap = 200;
+
+/// Distance on screen between neighbouring squares of a board_size x board_size board.
+constexpr unsigned int SquareSize(unsigned int board_size) { return (kSceneSize - 2 * kGap) / (board_size - 1); }
+
+inline QPointF SquareCentre(SurakartaPosition p, unsigned int board_size) {
+    return QPointF(kGap + p.x * SquareSize(board_size), kGap + p.y * SquareSize(board_size));
+}
 // The protocol's defaults; online games always use them (other sizes are local only).
 inline constexpr unsigned int kDefaultBoardSize = 6;
 inline constexpr unsigned int kDefaultCountdown = 3;  // seconds per move
 inline constexpr unsigned int kDefaultMaxNoCaptureRound = 40;
-
-extern unsigned int BOARDSIZE;
-extern unsigned int MAX_NO_CAPTURE_ROUND;
-extern unsigned int CountDown;
 
 /**
  * @brief Protocol coordinates: a letter for x (A = 0) and a number for y counted from 1 on

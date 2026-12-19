@@ -21,7 +21,6 @@ SOURCES += \
     settings.cpp \
     surakartaagent.cpp \
     surakartaboard.cpp \
-    surakartacommon.cpp \
     surakartacore.cpp \
     surakartagame.cpp \
     surakartapiece.cpp
