@@ -42,19 +42,20 @@ Windows 上把 `-DCMAKE_PREFIX_PATH` 指向 MSVC 版的 Qt，构建后可用 Qt 
 | --- | --- | --- |
 | 核心库 `surakarta_core` | `surakartacore.*`、`surakartaagent.*` | 棋盘、规则、对局状态和 AI，只用标准库 |
 | 网络库 `network` | `NetworkLibrary/` | 课程提供的网络库 |
-| 协议 `protocol` | `surakartacommon.h`、`gamerecord.*`、`networklog.*` | 坐标与文字转换、行棋记录、网络日志 |
+| 协议 `protocol` | `surakartacommon.h`、`gamerecord.*`、`networklog.*`、`onlinesession.*` | 坐标与文字转换、行棋记录、网络日志、客户端一侧的协议（联机会话） |
 | 界面 `surakarta_gui` | `mainwindow.*`、`surakartagame.*`、`surakartaboard.*`、`surakartapiece.*`、`choose.*`、`login.*`、`settings.*` | 窗口、棋盘绘制与动画、开局对话框 |
 | 服务端 `server_lib` | `surakartaserver.*`、`server_main.cpp` | 一个房间的裁判 |
-| 命令行客户端 | `surakartaclient.*`、`client_main.cpp` | 课程自动测试用的客户端 |
+| 命令行客户端 | `client_main.cpp` | 课程自动测试用的客户端：联机会话加 AI |
 
 AI 是迭代加深的 alpha-beta 搜索，带静态搜索（只看吃子）和置换表，估值为子数，6 路及以下再加机动性。
 
 ## 测试与检查
 
-`tests/` 下有四个 Qt Test 程序，`ctest` 一次运行：
+`tests/` 下有五个 Qt Test 程序，`ctest` 一次运行：
 
 - `tst_core`：规则、终局、坐标和 AI；
 - `tst_server`：服务端协议，用脚本客户端经 TCP 测；
+- `tst_session`：联机会话对真服务端：整局、再来一局、认输、超时、被拒、连不上和断线；
 - `tst_window`：界面，包括设置和登录校验、对局、记录、回放、结算和后台 AI；
 - `tst_programs`：按课程测试脚本运行构建出的服务端和两个客户端，比对三份行棋记录。
 

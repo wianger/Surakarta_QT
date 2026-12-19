@@ -6,10 +6,10 @@
 
 /// The network log the course asks for, one line per message:
 /// Beijing time, move number, SEND or RECV, the peer's IP, the op and its three data fields.
-/// Lines go to log/<role>/Team_7.log (appended) and to standard output.
+/// Lines go to <folder>/log/<role>/Team_7.log (appended) and to standard output.
 class NetworkLog {
    public:
-    explicit NetworkLog(const QString& role);
+    explicit NetworkLog(const QString& role, const QString& folder = ".");
     void Message(unsigned int step, bool sent, const QString& peer, const NetworkData& data);
     /// Anything else worth knowing when something goes wrong.
     void Note(const QString& text);

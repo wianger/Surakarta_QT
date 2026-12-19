@@ -29,11 +29,13 @@ add_library(network STATIC
     NetworkLibrary/networksocket.cpp NetworkLibrary/networksocket.h)
 target_link_libraries(network PUBLIC Qt6::Core Qt6::Network)
 
-# What every program that plays online needs: protocol text, the record file and the log.
+# What every program that plays online needs: protocol text, the record file and the log, and
+# the client's side of the protocol (OnlineSession).
 add_library(protocol STATIC
     surakartacommon.h
     gamerecord.cpp gamerecord.h
-    networklog.cpp networklog.h)
+    networklog.cpp networklog.h
+    onlinesession.cpp onlinesession.h)
 target_link_libraries(protocol PUBLIC surakarta_core network)
 
 # The game with a window: local play, online play, replay.
@@ -55,7 +57,7 @@ target_link_libraries(server_lib PUBLIC protocol)
 qt_add_executable(Server_Team_7 server_main.cpp)
 target_link_libraries(Server_Team_7 PRIVATE server_lib)
 
-qt_add_executable(Client_Team_7 client_main.cpp surakartaclient.cpp surakartaclient.h)
+qt_add_executable(Client_Team_7 client_main.cpp)
 target_link_libraries(Client_Team_7 PRIVATE protocol)
 
 include(CTest)  # BUILD_TESTING, on by default; run with ctest --test-dir build

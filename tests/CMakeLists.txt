@@ -12,6 +12,7 @@ endfunction()
 
 surakarta_test(tst_core protocol)
 surakarta_test(tst_server server_lib)
+surakarta_test(tst_session server_lib)
 surakarta_test(tst_window surakarta_gui)
 surakarta_test(tst_programs Qt6::Core)
 target_compile_definitions(tst_programs PRIVATE

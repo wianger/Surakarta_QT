@@ -24,8 +24,8 @@ QString OpName(OPCODE op) {
     return QString::number(static_cast<int>(op));
 }
 
-NetworkLog::NetworkLog(const QString& role)
-    : file_("log/" + role + "/" + kTeam + ".log") {
+NetworkLog::NetworkLog(const QString& role, const QString& folder)
+    : file_(folder + "/log/" + role + "/" + kTeam + ".log") {
     QDir().mkpath(QFileInfo(file_).path());
     if (!file_.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
         std::fprintf(stderr, "cannot write the log %s\n", qPrintable(QFileInfo(file_).absoluteFilePath()));

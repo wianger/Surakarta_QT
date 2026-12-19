@@ -1,8 +1,9 @@
 #include "gamerecord.h"
 #include <QDir>
+#include "surakartacommon.h"
 
-GameRecord::GameRecord(const QString& role)
-    : file_("record/" + role + "/" + kTeam + ".txt") {}
+GameRecord::GameRecord(const QString& role, const QString& folder)
+    : file_(folder + "/record/" + role + "/" + kTeam + ".txt") {}
 
 bool GameRecord::Start() {
     file_.close();
@@ -22,4 +23,16 @@ void GameRecord::Finish(SurakartaEndReason reason) {
         return;
     file_.write(QByteArray(1, EndReasonLetter(reason)) + "#");
     file_.close();
+}
+
+std::vector<SurakartaMove> RecordMoves(const QString& text) {
+    std::vector<SurakartaMove> moves;
+    for (const QString& token : text.split(' ', Qt::SkipEmptyParts)) {
+        const QStringList ends = token.split('-');
+        if (ends.size() != 2)  // the closing "S#"
+            continue;
+        const SurakartaPlayer player = moves.size() % 2 ? SurakartaPlayer::WHITE : SurakartaPlayer::BLACK;
+        moves.emplace_back(StringToPosition(ends[0]), StringToPosition(ends[1]), player);
+    }
+    return moves;
 }
