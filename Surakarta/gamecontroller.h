@@ -107,6 +107,9 @@ class GameController : public QObject {
     /// an even speed for `duration` ms, showing `captured` (a colour, or -1) on the target square
     /// until the piece arrives.
     void moved(int to, const QVariantList& route, int captured, int duration);
+    /// The board changed with no move to animate (a new game, leaving, a jump in the replay): QML
+    /// stops any animation, and drops a settlement still waiting for one.
+    void cleared();
     /// The game is over; `text` is the settlement (also in the messages and on the clipboard).
     void gameOver(const QString& text);
     /// Something the player should know: a rejection, a lost connection, no record to replay.

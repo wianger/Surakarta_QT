@@ -54,6 +54,11 @@ Item {
             board.progress = 0
             travel.start()
         }
+        function onCleared() {
+            travel.stop()
+            board.movingTo = -1
+            board.progress = 1
+        }
     }
     NumberAnimation {
         id: travel

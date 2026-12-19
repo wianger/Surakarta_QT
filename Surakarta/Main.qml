@@ -28,6 +28,7 @@ ApplicationWindow {
                 resultDialog.open()
         }
         onNotice: (text) => { noticeText.text = text; noticeDialog.open() }
+        onCleared: window.resultPending = false  // that game is gone
     }
 
     RowLayout {
@@ -182,7 +183,6 @@ ApplicationWindow {
     Dialog {
         id: noticeDialog
         title: "Surakarta"
-    property bool resultPending: false
         anchors.centerIn: parent
         width: 360
         modal: true

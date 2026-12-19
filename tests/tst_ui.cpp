@@ -94,6 +94,29 @@ class TestUi : public QObject {
         }
         ClickItem("next");
         QCOMPARE(game_->replayStep(), 1);
+        QVERIFY(Item("board")->property("animating").toBool());
+        ClickItem("back");  // the board is set back at once, with no piece still travelling
+        QCOMPARE(game_->replayStep(), 0);
+        QVERIFY(!Item("board")->property("animating").toBool());
+        QCOMPARE(Item("board")->property("movingTo").toInt(), -1);
+        game_->leave();
+    }
+
+    // A game that ended during its last move's animation, then left: its settlement does not open
+    // later over the start panel or the next game.
+    void resultDroppedWithTheGame() {
+        game_->startLocal(6, 30, 1);  // the first move ends the game
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));
+        QVERIFY(!game_->playing());
+        QVERIFY(Item("board")->property("animating").toBool());
+        game_->leave();
+        QVERIFY(!Item("board")->property("animating").toBool());
+        game_->startLocal(6, 30, 40);  // the next game's first move arrives: still no settlement
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));
+        QTRY_VERIFY(!Item("board")->property("animating").toBool());
+        QVERIFY(!window_->findChild<QObject*>("result")->property("opened").toBool());
         game_->leave();
     }
 

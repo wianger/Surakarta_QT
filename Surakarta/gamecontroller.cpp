@@ -36,6 +36,7 @@ GameController::GameController(const QString& folder, QObject* parent)
         selected_ = -1;
         result_.clear();
         game_id_++;
+        emit cleared();
         Note("Game against " + (session_->Opponent().isEmpty() ? QString("an unnamed player") : session_->Opponent()) +
              ", playing " + player2str(session_->Side()));
         StartClock();
@@ -171,6 +172,7 @@ QString GameController::startLocal(int boardSize, int seconds, int maxNoCaptureR
     selected_ = -1;
     result_.clear();
     game_id_++;
+    emit cleared();
     if (!record_.Start())
         emit notice("Cannot write the game record: " + record_.FileName());
     Note(QString("Local game, %1 x %1, %2 s a move").arg(boardSize).arg(seconds) +
@@ -201,6 +203,7 @@ QString GameController::startOnline(const QString& host, int port, const QString
     selected_ = -1;
     result_.clear();
     game_id_++;
+    emit cleared();
     clock_.stop();
     time_left_ = 0;
     emit clockChanged();
@@ -425,6 +428,7 @@ void GameController::leave() {
     if (mode_ == Local && playing())
         record_.Close();
     game_id_++;
+    emit cleared();
     mode_ = Idle;
     clock_.stop();
     time_left_ = 0;
@@ -479,6 +483,7 @@ void GameController::replayGo(int n) {
     SurakartaState state(state_->Size(), max_round_);
     for (std::size_t k = 0; k + 1 < target; k++)
         state.Move(replay_[k]);
+    bool animated = false;
     if (target > 0) {
         const SurakartaState before = state;
         state.Move(replay_[target - 1]);
@@ -486,8 +491,11 @@ void GameController::replayGo(int n) {
             const PieceColor taken = before.At(replay_[target - 1].to);
             state_ = state;
             Show(replay_[target - 1], taken == PieceColor::NONE ? -1 : static_cast<int>(taken), before);
+            animated = true;
         }
     }
+    if (!animated)
+        emit cleared();
     state_ = state;
     replay_step_ = target;
     emit changed();
