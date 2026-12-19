@@ -53,6 +53,7 @@ class TestUi : public QObject {
         ClickItem("startButton");  // a local game with the defaults
         QCOMPARE(game_->mode(), int(GameController::Local));
         QTRY_VERIFY(!Item("start")->isVisible());
+        QTRY_VERIFY(Item("messages")->property("count").toInt() >= 1);  // "Local game, ..." is shown
         QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
         QCOMPARE(game_->selected(), 1 * 6 + 0);
         QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));

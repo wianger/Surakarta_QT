@@ -4,6 +4,7 @@
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
 #include <QPointF>
+#include <QStringListModel>
 #include <QTimer>
 #include <QVariantList>
 #include <memory>
@@ -32,14 +33,14 @@ class GameController : public QObject {
     Q_PROPERTY(QVariantList lastMove READ lastMove NOTIFY changed)
     Q_PROPERTY(QString turn READ turn NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
-    Q_PROPERTY(int timeLeft READ timeLeft NOTIFY changed)
+    Q_PROPERTY(int timeLeft READ timeLeft NOTIFY clockChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY changed)
     Q_PROPERTY(bool aiOn READ aiOn NOTIFY changed)
     Q_PROPERTY(bool thinking READ thinking NOTIFY changed)
     Q_PROPERTY(int replayStep READ replayStep NOTIFY changed)
     Q_PROPERTY(int replayLength READ replayLength NOTIFY changed)
     Q_PROPERTY(QString result READ result NOTIFY changed)
-    Q_PROPERTY(QStringList messages READ messages NOTIFY changed)
+    Q_PROPERTY(QAbstractItemModel* messages READ messageModel CONSTANT)
 
    public:
     enum Mode { Idle,
@@ -67,7 +68,10 @@ class GameController : public QObject {
     int replayStep() const { return static_cast<int>(replay_step_); }
     int replayLength() const { return static_cast<int>(replay_.size()); }
     QString result() const { return result_; }
-    QStringList messages() const { return messages_; }
+    /// The messages: network traffic and events, the last 300. A model, so that the view keeps its
+    /// place when a line is added.
+    QAbstractItemModel* messageModel() { return &messages_; }
+    QStringList messages() const { return messages_.stringList(); }
     const SurakartaState* State() const { return state_ ? &*state_ : nullptr; }
 
     /// A local game; returns what is wrong with the settings, or an empty string when it started.
@@ -89,7 +93,10 @@ class GameController : public QObject {
     void SetThinkTime(int ms) { think_ms_ = ms; }
 
    signals:
+    /// Anything but the clock and the messages, which have their own: a tick or a line does not make
+    /// QML read the whole board again.
     void changed();
+    void clockChanged();
     /// A legal move was played: QML animates it along `route` (square coordinates, x then y),
     /// showing `captured` (a colour, or -1) on the target square until the piece arrives.
     void moved(int to, const QVariantList& route, int captured);
@@ -119,7 +126,7 @@ class GameController : public QObject {
     int think_ms_ = -1;    // -1: the default for the mode
     quint64 game_id_ = 0;  // changes with every game, so a late search result is dropped
     QString result_;
-    QStringList messages_;
+    QStringListModel messages_;
     std::vector<SurakartaMove> replay_;
     std::size_t replay_step_ = 0;
     QString folder_;

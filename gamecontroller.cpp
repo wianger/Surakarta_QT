@@ -182,6 +182,7 @@ QString GameController::startOnline(const QString& host, int port, const QString
     game_id_++;
     clock_.stop();
     time_left_ = 0;
+    emit clockChanged();
     Note("Connecting to " + host + ":" + QString::number(port));
     session_->Connect(host, static_cast<quint16>(port), name, color, room);
     emit changed();
@@ -311,17 +312,18 @@ void GameController::Finish(SurakartaEndReason reason, SurakartaPlayer winner) {
 void GameController::StartClock() {
     time_left_ = static_cast<int>(seconds_);
     clock_.start();
+    emit clockChanged();
 }
 
 void GameController::Tick() {
     if (time_left_ > 0)
         time_left_--;
+    emit clockChanged();
     if (time_left_ == 0) {
         clock_.stop();
         if (mode_ == Local && playing() && state_)  // online the server keeps time
             Finish(SurakartaEndReason::TIMEOUT, ReverseColor(state_->Info().current_player_));
     }
-    emit changed();
 }
 
 void GameController::setAi(bool on) {
@@ -391,6 +393,7 @@ void GameController::leave() {
     mode_ = Idle;
     clock_.stop();
     time_left_ = 0;
+    emit clockChanged();
     selected_ = -1;
     emit changed();
 }
@@ -417,6 +420,7 @@ bool GameController::startReplay() {
     game_id_++;
     clock_.stop();
     time_left_ = 0;
+    emit clockChanged();
     replay_ = std::move(moves);
     state_.emplace(n, max_round_);
     replay_step_ = 0;
@@ -451,8 +455,9 @@ void GameController::replayGo(int n) {
 }
 
 void GameController::Note(const QString& text) {
-    messages_.append(text);
-    if (messages_.size() > 300)
-        messages_.removeFirst();
-    emit changed();
+    if (messages_.rowCount() >= 300)
+        messages_.removeRows(0, 1);
+    const int row = messages_.rowCount();
+    messages_.insertRows(row, 1);
+    messages_.setData(messages_.index(row), text);
 }

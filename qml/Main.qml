@@ -125,18 +125,22 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 ListView {
                     id: messages
+                    objectName: "messages"
                     anchors.fill: parent
                     clip: true
                     model: controller.messages
                     delegate: Label {
-                        required property string modelData
-                        text: modelData
+                        required property string display
+                        text: display
                         width: messages.width
                         wrapMode: Text.WrapAnywhere
                         font.family: "monospace"
                         font.pixelSize: 12
                     }
-                    onCountChanged: positionViewAtEnd()
+                    Connections {
+                        target: controller.messages
+                        function onRowsInserted() { messages.positionViewAtEnd() }
+                    }
                 }
             }
         }

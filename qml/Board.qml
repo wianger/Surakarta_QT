@@ -12,6 +12,10 @@ Item {
     readonly property real ox: (width - side) / 2 + gap
     readonly property real oy: (height - side) / 2 + gap
     readonly property real radius: unit * 0.38
+    // Read once for all squares when the game changes, not once per square.
+    readonly property var cells: game.cells
+    readonly property var targets: game.targets
+    readonly property var lastMove: game.lastMove
 
     // The move being animated: the piece travels along `route` (square units) to square `movingTo`,
     // while `capturedColor` (or -1) stays on that square until it arrives.
@@ -118,7 +122,7 @@ Item {
             required property int index
             readonly property int sx: index % board.n
             readonly property int sy: Math.floor(index / board.n)
-            readonly property int color: board.game.cells.length > index ? board.game.cells[index] : 2
+            readonly property int color: board.cells.length > index ? board.cells[index] : 2
             readonly property bool moving: board.movingTo === index
             x: board.px(sx) - board.radius
             y: board.py(sy) - board.radius
@@ -133,7 +137,7 @@ Item {
                 color: "transparent"
                 border.color: "#e0a030"
                 border.width: Math.max(2, board.unit / 25)
-                visible: board.game.lastMove.indexOf(square.index) >= 0
+                visible: board.lastMove.indexOf(square.index) >= 0
             }
             Rectangle {  // a piece, or what a moving piece is about to capture
                 anchors.fill: parent
@@ -151,7 +155,7 @@ Item {
                 radius: width / 2
                 color: "#2a7de1"
                 opacity: 0.7
-                visible: board.game.targets.indexOf(square.index) >= 0
+                visible: board.targets.indexOf(square.index) >= 0
             }
             MouseArea {
                 anchors.fill: parent
@@ -163,7 +167,7 @@ Item {
     Rectangle {  // the moving piece
         visible: board.movingTo >= 0
         readonly property point at: board.pointAt(board.progress)
-        readonly property int piece: board.movingTo >= 0 && board.game.cells.length > board.movingTo ? board.game.cells[board.movingTo] : 2
+        readonly property int piece: board.movingTo >= 0 && board.cells.length > board.movingTo ? board.cells[board.movingTo] : 2
         x: at.x - board.radius
         y: at.y - board.radius
         width: 2 * board.radius

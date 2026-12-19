@@ -127,6 +127,21 @@ class TestController : public QObject {
         QCOMPARE(g.selected(), -1);
     }
 
+    // A clock tick and a new message notify only themselves: QML does not read the board again,
+    // and the message view keeps its place (rows are added, the model is not reset).
+    void notifications() {
+        GameController g(dir_.path(), nullptr);
+        g.startLocal(6, 30, 40);
+        QSignalSpy changed(&g, &GameController::changed), clock(&g, &GameController::clockChanged);
+        QTest::qWait(1200);
+        QCOMPARE(changed.count(), 0);
+        QVERIFY(clock.count() >= 1);
+        QSignalSpy inserted(g.messageModel(), &QAbstractItemModel::rowsInserted), reset(g.messageModel(), &QAbstractItemModel::modelReset);
+        g.resign();
+        QVERIFY(inserted.count() >= 4);  // the settlement's lines
+        QCOMPARE(reset.count(), 0);
+    }
+
     void resignAndTimeout() {
         GameController g(dir_.path(), nullptr);
         g.startLocal(6, 30, 40);
