@@ -14,7 +14,7 @@ enum class OPCODE : int {
 };
 
 class InvalidMessage : public QException {
-public:
+   public:
     InvalidMessage() = delete;
     InvalidMessage(QByteArray message);
 
@@ -24,7 +24,7 @@ public:
      */
     QByteArray messageReceived() const;
 
-private:
+   private:
     QByteArray message;
 };
 
@@ -32,7 +32,7 @@ private:
  * @brief Data structure for standard messages defined by protocol
  */
 class NetworkData {
-public:
+   public:
     NetworkData() = delete;
 
     /**
@@ -62,4 +62,4 @@ public:
     QByteArray encode();
 };
 
-#endif // NETWORKDATA_H
+#endif  // NETWORKDATA_H

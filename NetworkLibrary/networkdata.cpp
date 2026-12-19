@@ -1,10 +1,7 @@
 #include "networkdata.h"
 
 NetworkData::NetworkData(OPCODE op, QString data1, QString data2, QString data3)
-    : op(op)
-    , data1(data1)
-    , data2(data2)
-    , data3(data3) {}
+    : op(op), data1(data1), data2(data2), data3(data3) {}
 
 NetworkData::NetworkData(QByteArray message) {
     if (message.isEmpty())
@@ -19,11 +16,9 @@ NetworkData::NetworkData(QByteArray message) {
             this->data1 = recv_json.value("data1").toString();
             this->data2 = recv_json.value("data2").toString();
             this->data3 = recv_json.value("data3").toString();
-        }
-        else
+        } else
             throw InvalidMessage(message);
-    }
-    else
+    } else
         throw InvalidMessage(message);
 }
 

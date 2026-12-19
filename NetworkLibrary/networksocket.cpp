@@ -2,8 +2,7 @@
 #include <QtCore>
 
 NetworkSocket::NetworkSocket(QTcpSocket* socket, QObject* parent)
-    : QObject(parent)
-    , socket(socket) {
+    : QObject(parent), socket(socket) {
     this->socket->setParent(this);
     connect(this->base(), &QAbstractSocket::readyRead, this, &NetworkSocket::receiveData);
 }
@@ -28,11 +27,10 @@ void NetworkSocket::receiveData() {
         try {
             NetworkData recv(block);
             qDebug() << "Client: "
-                     << static_cast<int>(recv.op) 
+                     << static_cast<int>(recv.op)
                      << ' ' << recv.data1 << ' ' << recv.data2 << ' ' << recv.data3 << Qt::endl;
             emit receive(recv);
-        }
-        catch (const InvalidMessage& e) {
+        } catch (const InvalidMessage& e) {
             if (!e.messageReceived().isEmpty()) {
                 emit parseError(e);
             }

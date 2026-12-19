@@ -1,12 +1,12 @@
 #ifndef NETWORKSOCKET_H
 #define NETWORKSOCKET_H
 
-#include "networkdata.h"
 #include <QtNetwork/QTcpSocket>
+#include "networkdata.h"
 
 class NetworkSocket : public QObject {
     Q_OBJECT
-public:
+   public:
     explicit NetworkSocket(QTcpSocket* socket, QObject* parent = nullptr);
 
     /**
@@ -26,10 +26,10 @@ public:
      */
     QTcpSocket* base() const;
 
-private:
+   private:
     QTcpSocket* socket;
 
-signals:
+   signals:
     /**
      * @brief Signal emitted when received data from server
      */
@@ -40,17 +40,17 @@ signals:
      */
     void parseError(const InvalidMessage&);
 
-public slots:
+   public slots:
     /**
      * @brief Close current connection
      */
     void bye();
 
-private slots:
+   private slots:
     /**
      * @brief Connected to QTcpSocket for parsing data transmitted
      */
     void receiveData();
 };
 
-#endif // NETWORKSOCKET_H
+#endif  // NETWORKSOCKET_H
