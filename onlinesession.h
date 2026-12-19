@@ -33,7 +33,7 @@ class OnlineSession : public QObject {
     /// The game being played or the last one, as the rules see it; nullptr before the first.
     const SurakartaState* State() const { return state_ ? &*state_ : nullptr; }
     SurakartaPlayer Side() const { return side_; }
-    bool MyTurn() const { return in_game_ && state_->Info().current_player_ == side_; }
+    bool MyTurn() const { return in_game_ && state_ && state_->Info().current_player_ == side_; }
     QString Opponent() const { return opponent_; }
     QString RecordFile() const { return record_.FileName(); }
 
