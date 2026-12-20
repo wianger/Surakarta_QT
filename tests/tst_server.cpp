@@ -78,6 +78,8 @@ class TestServer : public QObject {
             QCOMPARE(a.Next().op, OPCODE::REJECT_OP);
         }
         a.Ready("A", "BLACK");
+        a.Ready("A", "BLACK");  // refused, so the first has arrived: B's below must come after it
+        QCOMPARE(a.Next().data2, QString("already_ready"));
         b.Ready("B", "BLACK");  // the colour is taken
         const NetworkData d = b.Next();
         QCOMPARE(d.op, OPCODE::REJECT_OP);
