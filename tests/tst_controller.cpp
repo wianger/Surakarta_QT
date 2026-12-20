@@ -377,7 +377,7 @@ class TestController : public QObject {
                 other.Play(RandomMove(*other.State(), rng));
         });
         GameController g(dir_.path(), nullptr);
-        QSignalSpy over(&g, &GameController::gameOver), notices(&g, &GameController::notice);
+        QSignalSpy over(&g, &GameController::gameOver);
         QVERIFY(g.startOnline("127.0.0.1", server.Port(), "A", "WHITE", "1").isEmpty());
         other.Connect("127.0.0.1", server.Port(), "B", "BLACK");
         QTRY_VERIFY(g.playing());

@@ -6,6 +6,7 @@
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QStringListModel>
 #include <QTest>
 #include <QtQml/QQmlExtensionPlugin>
@@ -63,6 +64,9 @@ class TestUi : public QObject {
         QVERIFY(game_);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
+
+    // A QML warning (a failed binding, a TypeError) fails the test it happens in.
+    void init() { QTest::failOnWarning(QRegularExpression(R"(\.qml:\d+)")); }
 
     void cleanupTestCase() {  // the window, then what it left to be deleted, while the application lives
         engine_.reset();

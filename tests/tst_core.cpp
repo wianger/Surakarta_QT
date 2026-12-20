@@ -213,7 +213,7 @@ class TestCore : public QObject {
     // it can and otherwise moves at random.
     void agent() {
         using namespace std::chrono;
-        SurakartaAgent agent(milliseconds(30));
+        SurakartaAgent agent(milliseconds(30 * kSlowdown));
         std::mt19937 rng(3);
         int wins = 0;
         double longest = 0;
@@ -234,7 +234,7 @@ class TestCore : public QObject {
             }
             wins += s.Info().winner_ == me;
         }
-        QVERIFY2(longest < 80, qPrintable(QString("a move took %1 ms").arg(longest)));
+        QVERIFY2(longest < 80 * kSlowdown, qPrintable(QString("a move took %1 ms").arg(longest)));
         QVERIFY(wins >= 5);
     }
 

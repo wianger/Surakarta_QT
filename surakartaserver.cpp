@@ -130,7 +130,7 @@ void SurakartaServer::StartGame() {
         if (player.ready)
             ready.append(&player);
     Player &first = *ready[0], &second = *ready[1];
-    // An empty colour is the other one's opposite; both empty: the first to be ready plays Black.
+    // An empty colour is the other one's opposite; both empty: the first to connect plays Black.
     if (first.color.isEmpty() && second.color.isEmpty())
         first.color = "BLACK";
     if (first.color.isEmpty())
