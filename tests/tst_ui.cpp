@@ -53,6 +53,11 @@ class TestUi : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void cleanupTestCase() {  // the window, then what it left to be deleted, while the application lives
+        engine_.reset();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    }
+
     void startAndPlay() {
         QVERIFY(Item("start")->isVisible());
         ClickItem("startButton");  // a local game with the defaults
