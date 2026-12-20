@@ -76,6 +76,7 @@ void OnlineSession::Receive(const NetworkData& data) {
             side_ = data.data2 == "BLACK" ? SurakartaPlayer::BLACK : SurakartaPlayer::WHITE;
             state_.emplace();
             in_game_ = true;
+            end_due_ = false;
             if (!record_.Start())
                 log_.Note("cannot write the record " + record_.FileName());
             log_.Note("game starts against " + data.data1 + ", playing " + data.data2);
@@ -88,18 +89,38 @@ void OnlineSession::Receive(const NetworkData& data) {
             record_.Add(data.data1, data.data2);
             const SurakartaMove move(StringToPosition(data.data1), StringToPosition(data.data2), state.Info().current_player_);
             const bool legal = state.Move(move).IsLegal();
-            if (data.data3 == "998244353")  // END_OP follows: no more moves
+            if (data.data3 == "998244353") {  // END_OP follows: no more moves
                 in_game_ = false;
+                end_due_ = true;
+            }
             if (legal)
                 emit moved(move, false);
             break;
         }
         case OPCODE::END_OP: {
-            const auto reason = static_cast<SurakartaEndReason>(data.data2.toInt());
-            const auto winner = static_cast<SurakartaPlayer>(data.data3.toInt());
-            in_game_ = false;
-            if (!state_)  // an END_OP without a game
+            if (!(in_game_ || end_due_) || !state_) {  // no game to end: a late or repeated END_OP
+                log_.Note("END_OP outside a game, ignored");
                 break;
+            }
+            in_game_ = end_due_ = false;
+            bool reason_ok = false, winner_ok = false;
+            const int reason_number = data.data2.toInt(&reason_ok), winner_number = data.data3.toInt(&winner_ok);
+            reason_ok = reason_ok && reason_number >= int(SurakartaEndReason::STALEMATE) && reason_number <= int(SurakartaEndReason::ILLIGAL_MOVE);
+            winner_ok = winner_ok && winner_number >= int(PieceColor::BLACK) && winner_number <= int(PieceColor::NONE);
+            auto reason = reason_ok ? static_cast<SurakartaEndReason>(reason_number) : SurakartaEndReason::NONE;
+            auto winner = winner_ok ? static_cast<SurakartaPlayer>(winner_number) : SurakartaPlayer::NONE;
+            if (!reason_ok || !winner_ok) {
+                // Not a verdict: the rules' own if they have one, otherwise the other side broke
+                // the protocol, and we win.
+                log_.Note("END_OP with an unknown result: " + data.data2 + " " + data.data3);
+                if (state_->Info().IsEnd()) {
+                    reason = state_->Info().end_reason_;
+                    winner = state_->Info().winner_;
+                } else {
+                    reason = SurakartaEndReason::ILLIGAL_MOVE;
+                    winner = side_;
+                }
+            }
             state_->End(reason, winner);  // the server's verdict, also for a timeout or resignation
             record_.Finish(reason);       // started at READY_OP: "T#" even before the first move
             log_.Note("game over: end reason " + data.data2 + ", winner " + data.data3 + ", record " + record_.FileName());

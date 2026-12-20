@@ -6,6 +6,7 @@
 #include <QTest>
 #include <memory>
 #include <random>
+#include "NetworkLibrary/networkserver.h"
 #include "onlinesession.h"
 #include "surakartacommon.h"
 #include "surakartaserver.h"
@@ -104,6 +105,35 @@ class TestSession : public QObject {
         QCOMPARE(ended[0][0].value<SurakartaEndReason>(), SurakartaEndReason::ILLIGAL_MOVE);
         QCOMPARE(black_moved.count(), 0);
         QCOMPARE(white_moved.count(), 0);
+    }
+
+    // END_OP is taken only to end the game being played: one with no result in it does not make
+    // a record "?#", and one after the game is over is ignored.
+    void badEndings() {
+        NetworkServer fake;  // a server that says what the test wants
+        QVERIFY(fake.listen(QHostAddress::LocalHost));
+        QTcpSocket* peer = nullptr;
+        connect(&fake, &NetworkServer::receive, this, [&](QTcpSocket* client, const NetworkData& d) {
+            if (d.op == OPCODE::READY_OP)
+                peer = client;
+        });
+        QDir(dir_.path()).mkpath("bad");
+        OnlineSession session(dir_.filePath("bad"));
+        QSignalSpy started(&session, &OnlineSession::started), ended(&session, &OnlineSession::ended);
+        session.Connect("127.0.0.1", fake.serverPort(), "A", "BLACK");
+        QTRY_VERIFY(peer);
+        fake.send(peer, NetworkData(OPCODE::READY_OP, "B", "BLACK", "1"));
+        QVERIFY(started.wait(5000));
+        fake.send(peer, NetworkData(OPCODE::END_OP, "", "", ""));  // no result
+        QVERIFY(ended.wait(5000));
+        QCOMPARE(ended[0][0].value<SurakartaEndReason>(), SurakartaEndReason::ILLIGAL_MOVE);  // the other side's fault
+        QCOMPARE(ended[0][1].value<SurakartaPlayer>(), PieceColor::BLACK);
+        QCOMPARE(Read(session.RecordFile()), QString("I#"));
+        fake.send(peer, NetworkData(OPCODE::END_OP, "", "4", "1"));  // the game is over already
+        QTest::qWait(300);
+        QCOMPARE(ended.count(), 1);
+        QCOMPARE(session.State()->Info().end_reason_, SurakartaEndReason::ILLIGAL_MOVE);
+        session.Leave();
     }
 
     void notMyTurn() {

@@ -63,6 +63,7 @@ class OnlineSession : public QObject {
     SurakartaPlayer side_ = SurakartaPlayer::NONE;
     std::optional<SurakartaState> state_;
     bool in_game_ = false, leaving_ = false;
+    bool end_due_ = false;  // the opponent's last move said END_OP follows: the game is not over until it does
     GameRecord record_;
     NetworkLog log_;
 };
