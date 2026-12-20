@@ -139,10 +139,8 @@ class GameController : public QObject {
     SurakartaPlayer ai_side_ = SurakartaPlayer::NONE;  // locally, the side the AI plays (NONE: two players)
     int think_ms_ = -1;                                // -1: the default for the mode
     bool game_flipped_ = false;                        // the last game's view, kept for its replay
-    // Of the last move shown. Locally the AI waits for it before answering; online it does not,
-    // as the server's 3 s a move leave no room for it.
-    int animation_ms_ = 0;
-    quint64 game_id_ = 0;  // changes with every game, so a late search result is dropped
+    int animation_ms_ = 0;                             // of the last move shown: locally the countdown starts after it
+    quint64 game_id_ = 0;                              // changes with every game, so a late search result is dropped
     QString result_;
     QStringListModel messages_;
     std::vector<SurakartaMove> replay_;

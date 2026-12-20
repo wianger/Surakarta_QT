@@ -264,13 +264,7 @@ void GameController::Play(const SurakartaMove& move) {
     }
     StartClock(response.IsLegal() ? animation_ms_ : 0);  // the move's time starts once it is seen
     emit changed();
-    if (AiMoves()) {  // the AI's turn: once the last move has been seen in full
-        const quint64 id = game_id_;
-        QTimer::singleShot(animation_ms_ + 150, this, [this, id] {
-            if (id == game_id_)
-                Think();
-        });
-    }
+    Think();  // if it is the AI's turn: at once, as online, without waiting for the animation
 }
 
 void GameController::Show(const SurakartaMove& move, int captured, const SurakartaState& before) {

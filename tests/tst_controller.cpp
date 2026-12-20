@@ -1,7 +1,6 @@
 // GameController, what the window shows and does: clicks, local games, the record and its
 // replay, the settlement, the AI on its worker thread, and online games through the referee.
 #include <QClipboard>
-#include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
 #include <QRegularExpression>
@@ -301,16 +300,11 @@ class TestController : public QObject {
         QVERIFY(g.startLocal(6, 30, 40, "WHITE").isEmpty());
         QVERIFY(g.flipped());  // we play Black: shown at the bottom
         QCOMPARE(g.status(), QString("Your move (BLACK)"));
-        QSignalSpy moved(&g, &GameController::moved);
-        QElapsedTimer since;
-        since.start();
         Click(g, SurakartaMove({0, 1}, {0, 2}, PieceColor::BLACK));
         QCOMPARE(g.State()->Info().num_round_, 2u);
-        const int ours = moved[0][3].toInt();
         g.clickSquare(0, 4);  // White's piece: the AI's, not ours
         QCOMPARE(g.selected(), -1);
         QTRY_COMPARE(g.State()->Info().num_round_, 3u);  // the AI answered
-        QVERIFY(since.elapsed() >= ours);                // after our move's animation
         QCOMPARE(g.turn(), QString("BLACK"));
         g.resign();
         QVERIFY(g.result().contains("Winner: WHITE"));
@@ -322,7 +316,7 @@ class TestController : public QObject {
         g.playAgain();
         QTRY_COMPARE(g.State()->Info().num_round_, 2u);  // the same opponent again
 
-        // One second a move: the AI's time starts after our move's animation, so it answers in time.
+        // One second a move: the countdown starts after the last move's animation.
         GameController quick(dir_.path(), nullptr);
         QVERIFY(quick.startLocal(6, 1, 40, "WHITE").isEmpty());
         Click(quick, SurakartaMove({1, 1}, {2, 2}, PieceColor::BLACK));
