@@ -282,6 +282,21 @@ class TestController : public QObject {
         QTRY_VERIFY(!g.thinking());
         QCOMPARE(g.State()->Info().num_round_, 1u);  // the late move was dropped
 
+        // "AI play" ends with its game: after "New game", a game between two players is theirs.
+        g.startLocal(6, 30, 40);
+        g.setAi(true);
+        QVERIFY(g.aiOn());
+        g.leave();
+        QVERIFY(!g.aiOn());
+        QTRY_VERIFY(!g.thinking());
+        g.startLocal(6, 30, 40);
+        QVERIFY(!g.aiOn());
+        QTest::qWait(300);
+        QCOMPARE(g.State()->Info().num_round_, 1u);  // nobody moved for Black
+        g.setAi(true);
+        g.startLocal(6, 30, 40);  // a new game straight away, too
+        QVERIFY(!g.aiOn());
+
         // A new game while the AI still thinks about the last one: it moves in the new one.
         QVERIFY(g.startLocal(6, 30, 40, "BLACK").isEmpty());
         QVERIFY(g.thinking());

@@ -176,6 +176,7 @@ QString GameController::startLocal(int boardSize, int seconds, int maxNoCaptureR
     max_round_ = static_cast<unsigned int>(maxNoCaptureRound);
     state_.emplace(boardSize, max_round_);
     game_flipped_ = flipped();
+    ai_on_ = false;  // "AI play" is for the game it was turned on in
     selected_ = -1;
     result_.clear();
     game_id_++;
@@ -207,6 +208,7 @@ QString GameController::startOnline(const QString& host, int port, const QString
     mode_ = Online;
     seconds_ = kDefaultCountdown;  // online the protocol's: 6 x 6, 3 s, 40 moves
     state_.emplace();
+    ai_on_ = false;
     selected_ = -1;
     result_.clear();
     game_id_++;
@@ -433,6 +435,7 @@ void GameController::leave() {
         record_.Close();
     game_id_++;
     Clear();
+    ai_on_ = false;
     mode_ = Idle;
     clock_.stop();
     time_left_ = 0;
