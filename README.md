@@ -12,7 +12,7 @@
 
 ## 构建
 
-需要 CMake 3.28 以上、Qt 6.5 以上（Core、Network、Concurrent、Quick、QuickControls2、Test）和支持 C++23 的编译器。
+需要 CMake 3.28 以上、Qt 6（Core、Network、Concurrent、Quick、QuickControls2、Test）和支持 C++23 的编译器。CI 验证过的是 Linux 上的 Qt 6.13.0 和 Windows 上的 Qt 6.10.3，更早的版本没有验证。
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_PREFIX_PATH=<Qt 安装目录>/gcc_64
@@ -20,7 +20,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Windows 上把 `-DCMAKE_PREFIX_PATH` 指向 MSVC 版的 Qt，构建后可用 Qt 自带的 `windeployqt` 把依赖的 DLL 复制到 `.exe` 旁边（`Surakarta.exe` 要加 `--qmldir Surakarta`），得到课程要求的 `Server_Team_7/`、`Client_Team_7/` 文件夹。
+Windows 上把 `-DCMAKE_PREFIX_PATH` 指向 MSVC 版的 Qt，课程要求的 `Server_Team_7/`、`Client_Team_7/` 文件夹要自己建：把构建出的 `Server_Team_7.exe`、`Client_Team_7.exe` 分别放进去，再在各自文件夹里用 Qt 自带的 `windeployqt` 把依赖的 DLL 复制到 `.exe` 旁边（`Surakarta.exe` 也这样部署，要加 `--qmldir Surakarta`）。
 
 ## 运行
 
@@ -58,9 +58,9 @@ AI 是迭代加深的 alpha-beta 搜索，带静态搜索（只看吃子）和�
 
 - `tst_core`：规则、终局、坐标和 AI（6 路对随机对手；10 路和 26 路上吃白给的子、躲开被吃、守时）；
 - `tst_server`：服务端协议，用脚本客户端经 TCP 测；
-- `tst_session`：联机会话对真服务端：整局、再来一局、非法走子、认输、超时、被拒、连不上和断线；
+- `tst_session`：联机会话对真服务端：整局、再来一局、非法走子、认输、超时、被拒、连不上和断线；对假服务端：格式不对或多余的结束消息、我方走出终局后不再轮到我方、对手挪我方棋子不照走、重新连接时忘掉上一局的颜色；
 - `tst_controller`：GameController：参数校验、点错不判负、走子动画的路线和时长、整局点击对弈、记录、结算、回放（视角、非法步、不受本地不吃子上限影响）、认输、超时、后台 AI（含思考中开新局），以及经真服务端的联机整局、被拒和断线；
-- `tst_ui`：加载 QML 窗口，点开局按钮、在棋盘上点击走子（含我方在下时的倒转棋盘）、回放控件在窗口内且后退时停掉动画、动画排队、结算框等动画放完再弹且随离开作废、窗口放大后棋盘跟着缩放；
+- `tst_ui`：加载 QML 窗口（任何 QML 警告都算失败），点开局按钮、在棋盘上点击走子（含我方在下时的倒转棋盘）、开局面板选 AI 对手、各按钮在对局中、结束后和回放中是否可用、回放控件在最小窗口内、方向键和后退、连续前进时直接跳到、动画排队、结算框等动画放完再弹（点 Replay 或 Play again 时先弹，离开时作废）、结束时清掉选中、长提示换行、消息栏只在底部时跟随、坐标字在 26 路最小窗口下不重叠、开局面板不挡消息栏、窗口放大后棋盘跟着缩放；
 - `tst_programs`：按课程测试脚本运行构建出的服务端和两个客户端，比对三份行棋记录。
 
-代码格式用 `.clang-format`（clang-format 23），C++ 静态检查用 `.clang-tidy`（clang-tidy 23），QML 用 Qt 自带的 qmllint（`cmake --build build --target all_qmllint`）。GitHub Actions 在每次推送时于 Ubuntu 和 Windows 上构建并运行测试，做这三项检查，并在 Ubuntu 上用 AddressSanitizer 和 UndefinedBehaviorSanitizer 另编一份再跑全部测试（内存越界、释放后使用、泄漏和未定义行为都算失败）。
+代码格式用 `.clang-format`（clang-format 23），C++ 静态检查用 `.clang-tidy`（clang-tidy 23），QML 用 Qt 自带的 qmllint（`cmake --build build --target all_qmllint`）。GitHub Actions 在每次推送时于 Ubuntu 和 Windows 上构建并运行测试，在 Ubuntu 上做这三项检查（测试失败也照做），并在 Ubuntu 上用 AddressSanitizer 和 UndefinedBehaviorSanitizer 另编一份再跑全部测试（内存越界、释放后使用、泄漏和未定义行为都算失败）。

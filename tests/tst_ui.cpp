@@ -361,6 +361,60 @@ class TestUi : public QObject {
         QCOMPARE(problem->property("text").toString(), QString());
     }
 
+    // The buttons through a game, its end, a replay and leaving: usable when they should be, and
+    // each does what it says when clicked.
+    void buttons() {
+        const auto enabled = [this](const char* name) { return Item(name)->isEnabled(); };
+        game_->SetThinkTime(20);
+        game_->startLocal(6, 30, 40);
+        QVERIFY(enabled("ai") && enabled("resign") && !enabled("again") && !enabled("replay"));
+        QVERIFY(Item("leave")->isVisible());
+        ClickItem("ai");  // the AI plays for whoever is to move
+        QVERIFY(game_->aiOn());
+        QTRY_VERIFY(game_->State()->Info().num_round_ >= 2);
+        ClickItem("ai");
+        QVERIFY(!game_->aiOn());
+        QTRY_VERIFY(!game_->thinking());
+        ClickItem("resign");
+        QVERIFY(!game_->playing());
+        CloseResult();
+        QVERIFY(!enabled("ai") && !enabled("resign") && enabled("again") && enabled("replay"));
+        ClickItem("again");  // the same settings once more
+        QVERIFY(game_->playing());
+        QCOMPARE(game_->State()->Info().num_round_, 1u);
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));  // a move to replay
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));
+        ClickItem("resign");
+        CloseResult();
+        ClickItem("replay");
+        QCOMPARE(game_->mode(), int(GameController::Replay));
+        QVERIFY(!enabled("replay"));
+        QTest::qWait(50);  // the replay's controls laid out: New game where it is drawn
+        ClickItem("leave");
+        QCOMPARE(game_->mode(), int(GameController::Idle));
+        QTRY_VERIFY(Item("start")->isVisible());
+        game_->SetThinkTime(-1);
+    }
+
+    // The opponent chosen in the start panel is the one played: "AI, playing White" answers our
+    // move by itself.
+    void aiFromStartPanel() {
+        QQuickItem* opponent = Item("opponent");
+        opponent->setProperty("currentIndex", 1);
+        QCOMPARE(opponent->property("currentValue").toString(), QString("WHITE"));
+        game_->SetThinkTime(20);
+        ClickItem("startButton");
+        QCOMPARE(game_->mode(), int(GameController::Local));
+        QVERIFY(game_->flipped());  // we play Black: turned, Black below
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));
+        QTRY_COMPARE(game_->State()->Info().num_round_, 3u);  // White moved without a click
+        QCOMPARE(game_->turn(), QString("BLACK"));
+        game_->leave();
+        opponent->setProperty("currentIndex", 0);
+        game_->SetThinkTime(-1);
+    }
+
     void scales() {
         game_->startLocal(6, 30, 40);
         const qreal before = Item("board")->property("unit").toReal();
