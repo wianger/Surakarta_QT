@@ -114,6 +114,24 @@ class TestServer : public QObject {
         QCOMPARE(games, 0);
     }
 
+    // Nor is it paired when the game starts: with A gone, B and C ready play each other.
+    void readyPeerGoneThreeClients() {
+        for (int k = 0; k < 5; k++) {
+            QTest::qWait(100);  // the last round's clients gone and the game over
+            Client a(port_), b(port_), c(port_);
+            a.Ready("A", "BLACK");
+            a.Ready("A", "BLACK");  // refused: the first has arrived, A is ready
+            QCOMPARE(a.Next().data2, QString("already_ready"));
+            a.tcp->abort();
+            b.Ready("B", "WHITE");
+            c.Ready("C", "BLACK");
+            b.tcp->flush();
+            c.tcp->flush();
+            QCOMPARE(b.Next().data1, QString("C"));  // READY_OP naming the opponent
+            QCOMPARE(c.Next().data1, QString("B"));
+        }
+    }
+
     void illegalAndOutOfTurn() {
         {
             auto [a, b] = Game();
@@ -171,13 +189,13 @@ class TestServer : public QObject {
         {
             Start(500);
             auto [a, b] = Game();
+            QElapsedTimer t;  // started before the server starts White's clock
+            t.start();
             a->Send(OPCODE::MOVE_OP, "A2", "A3");
             b->Next();
-            QElapsedTimer t;
-            t.start();
             const NetworkData d = a->Next(2000);  // White does not answer within 0.5 s
             QCOMPARE(d.data2 + d.data3, N(SurakartaEndReason::TIMEOUT) + "0");
-            QVERIFY(t.elapsed() > 400);
+            QVERIFY2(t.elapsed() >= 500, qPrintable(QString::number(t.elapsed())));  // never early
             QCOMPARE(Record(), QString("A2-A3 T#"));
         }
         {

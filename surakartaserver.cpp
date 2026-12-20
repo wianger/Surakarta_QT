@@ -20,6 +20,7 @@ QString Peer(QTcpSocket* socket) {
 SurakartaServer::SurakartaServer(Options options, QObject* parent)
     : QObject(parent), options_(options), server_(new NetworkServer(this)) {
     timer_.setSingleShot(true);
+    timer_.setTimerType(Qt::PreciseTimer);  // a coarse timer may fire up to 5% early: 150 ms of 3 s
     connect(&timer_, &QTimer::timeout, this, &SurakartaServer::Timeout);
     connect(server_, &NetworkServer::receive, this, &SurakartaServer::Receive);
     // Queued: a send to a connection the peer has already reset closes it at once, inside the loops
@@ -50,10 +51,14 @@ SurakartaServer::Player* SurakartaServer::Find(QTcpSocket* socket) {
     return nullptr;
 }
 
-SurakartaServer::Player* SurakartaServer::Opponent(const Player& player) {
+bool SurakartaServer::Waiting(const Player& player) {
     // Not one whose connection has closed: its Leave() is queued, it may not have run yet.
+    return player.ready && player.socket->state() == QAbstractSocket::ConnectedState;
+}
+
+SurakartaServer::Player* SurakartaServer::Opponent(const Player& player) {
     for (Player& other : players_)
-        if (other.socket != player.socket && other.ready && other.socket->state() == QAbstractSocket::ConnectedState)
+        if (other.socket != player.socket && Waiting(other))
             return &other;
     return nullptr;
 }
@@ -128,7 +133,7 @@ void SurakartaServer::Ready(Player& player, const NetworkData& data) {
 void SurakartaServer::StartGame() {
     QList<Player*> ready;
     for (Player& player : players_)
-        if (player.ready)
+        if (Waiting(player))
             ready.append(&player);
     Player &first = *ready[0], &second = *ready[1];
     // An empty colour is the other one's opposite; both empty: the first to connect plays Black.

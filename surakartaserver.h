@@ -53,6 +53,8 @@ class SurakartaServer : public QObject {
     void Send(QTcpSocket* socket, const NetworkData& data, int step = -1);
     void Reject(QTcpSocket* socket, const QString& name, const QString& reason);
     Player* Find(QTcpSocket* socket);
+    /// Ready, and still connected.
+    static bool Waiting(const Player& player);
     Player* Opponent(const Player& player);
     SurakartaPlayer ColorOf(const Player& player) const;
     unsigned int Step() const { return state_ ? state_->Info().num_round_ : 0; }

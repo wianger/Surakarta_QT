@@ -28,6 +28,7 @@ GameController::GameController(QObject* parent) : GameController(".", parent) {}
 GameController::GameController(const QString& folder, QObject* parent)
     : QObject(parent), record_("client", folder), session_(new OnlineSession(folder, this)) {
     clock_.setInterval(1000);
+    clock_.setTimerType(Qt::PreciseTimer);  // a local move's seconds are not cut short either
     connect(&clock_, &QTimer::timeout, this, &GameController::Tick);
     connect(session_, &OnlineSession::message, this, [this](bool sent, const NetworkData& d) {
         QString text = QString(sent ? "-> " : "<- ") + OpName(d.op);
