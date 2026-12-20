@@ -5,6 +5,7 @@
 #include <QGuiApplication>
 #include <QLineF>
 #include <QPainterPath>
+#include <QPointF>
 #include <QRegularExpression>
 #include <QtConcurrent/QtConcurrentRun>
 #include <algorithm>

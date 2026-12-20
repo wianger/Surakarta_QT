@@ -381,6 +381,7 @@ class TestController : public QObject {
 
     // Closing the window during an online game sends LEAVE_OP before the connection goes.
     void leaveOnClose() {
+        QFile::remove("log/server/Team_7.log");  // appended to: no line from an earlier run
         SurakartaServer server(SurakartaServer::Options{6, 40, 3000, false});
         QVERIFY(server.Listen(0, QHostAddress::LocalHost));
         auto g = std::make_unique<GameController>(dir_.path(), nullptr);

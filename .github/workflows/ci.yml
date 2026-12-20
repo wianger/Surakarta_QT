@@ -37,6 +37,7 @@ jobs:
       - name: qmllint
         if: runner.os == 'Linux'
         run: |
+          set -o pipefail  # qmllint failing fails the step, warnings or not
           cmake --build build --target all_qmllint 2>&1 | tee qmllint.log
           ! grep -q "Warning" qmllint.log
       - name: clang-tidy

@@ -3,7 +3,6 @@
 
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
-#include <QPointF>
 #include <QStringListModel>
 #include <QTimer>
 #include <QVariantList>

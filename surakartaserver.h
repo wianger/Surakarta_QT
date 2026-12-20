@@ -60,7 +60,7 @@ class SurakartaServer : public QObject {
     Options options_;
     NetworkServer* server_;
     QTimer timer_;
-    QList<Player> players_;                // connected clients, at most two
+    QList<Player> players_;                // connected clients; the first two ready play
     std::optional<SurakartaState> state_;  // the game being played
     GameRecord record_{"server"};
     NetworkLog log_{"server"};

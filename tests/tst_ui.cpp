@@ -89,7 +89,6 @@ class TestUi : public QObject {
         QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
         QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));
         game_->resign();
-        QTest::keyClick(window_, Qt::Key_Escape);  // the settlement's dialog
         QVERIFY(game_->startReplay());
         for (const char* name : {"back", "next", "replaySlider"}) {
             QQuickItem* item = Item(name);

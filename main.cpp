@@ -1,4 +1,4 @@
-// Surakarta: the game with a window (Qt Quick). The UI is qml/Main.qml, driven by GameController.
+// Surakarta: the game with a window (Qt Quick). The UI is Surakarta/Main.qml, driven by GameController.
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>

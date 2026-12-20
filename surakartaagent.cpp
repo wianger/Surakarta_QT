@@ -280,7 +280,7 @@ int SurakartaAgent::Search(Cells& cells, std::uint64_t key, PieceColor color, in
     const bool pv = beta - alpha > 1;
 
     // Null move: if passing still leaves us at or above beta, searched shallower, a real move
-    // would too (Surakarta has no position where moving hurts). Not twice in a row, not near
+    // would too, unless every move hurts (zugzwang, rare in Surakarta). Not twice in a row, not near
     // the end of the game, and not when the no-capture limit is close (passing changes it).
     if (null_ok && !pv && depth > kNullReduction && beta < kWin - kMaxPly && beta > -kWin + kMaxPly &&
         quiet + depth < max_quiet_ && Evaluate(cells, color) >= beta) {
