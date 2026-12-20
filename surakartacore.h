@@ -10,8 +10,7 @@
 // The values are the protocol's (END_OP sends them as numbers): BLACK 0, WHITE 1, NONE 2.
 enum class PieceColor { BLACK,
                         WHITE,
-                        NONE,
-                        UNKNOWN };
+                        NONE };
 
 using SurakartaPlayer = PieceColor;
 

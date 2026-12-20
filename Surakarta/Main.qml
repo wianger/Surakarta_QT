@@ -109,7 +109,7 @@ ApplicationWindow {
                 }
                 Button {
                     objectName: "leave"
-                    text: controller.mode === GameController.Idle ? "" : "New game"
+                    text: "New game"
                     visible: controller.mode !== GameController.Idle
                     onClicked: controller.leave()
                 }

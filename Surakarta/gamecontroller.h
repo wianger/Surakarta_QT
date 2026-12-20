@@ -32,7 +32,6 @@ class GameController : public QObject {
     Q_PROPERTY(int selected READ selected NOTIFY changed)
     Q_PROPERTY(QVariantList targets READ targets NOTIFY changed)
     Q_PROPERTY(bool flipped READ flipped NOTIFY changed)
-    Q_PROPERTY(QString turn READ turn NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
     Q_PROPERTY(int timeLeft READ timeLeft NOTIFY clockChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY changed)
