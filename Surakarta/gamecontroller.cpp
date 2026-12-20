@@ -486,8 +486,8 @@ void GameController::replayGo(int n) {
     bool animated = false;
     if (target > 0) {
         const SurakartaState before = state;
-        state.Move(replay_[target - 1]);
-        if (target == replay_step_ + 1) {  // one step forward: animated
+        const bool legal = state.Move(replay_[target - 1]).IsLegal();
+        if (legal && target == replay_step_ + 1) {  // one legal step forward: animated
             const PieceColor taken = before.At(replay_[target - 1].to);
             state_ = state;
             Show(replay_[target - 1], taken == PieceColor::NONE ? -1 : static_cast<int>(taken), before);

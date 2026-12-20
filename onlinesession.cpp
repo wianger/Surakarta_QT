@@ -47,8 +47,8 @@ bool OnlineSession::Play(const SurakartaMove& move) {
     const QString from = PositionToString(move.from), to = PositionToString(move.to);
     record_.Add(from, to);
     Send(NetworkData(OPCODE::MOVE_OP, from, to, ""));  // logged with this move's number
-    state.Move(move);
-    emit moved(move, true);
+    if (state.Move(move).IsLegal())
+        emit moved(move, true);
     return true;
 }
 
@@ -87,10 +87,11 @@ void OnlineSession::Receive(const NetworkData& data) {
             SurakartaState& state = *state_;
             record_.Add(data.data1, data.data2);
             const SurakartaMove move(StringToPosition(data.data1), StringToPosition(data.data2), state.Info().current_player_);
-            state.Move(move);
+            const bool legal = state.Move(move).IsLegal();
             if (data.data3 == "998244353")  // END_OP follows: no more moves
                 in_game_ = false;
-            emit moved(move, false);
+            if (legal)
+                emit moved(move, false);
             break;
         }
         case OPCODE::END_OP: {

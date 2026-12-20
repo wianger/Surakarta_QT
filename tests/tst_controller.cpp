@@ -214,6 +214,20 @@ class TestController : public QObject {
         black.resign();
         QVERIFY(black.startReplay());
         QVERIFY(black.flipped());
+
+        // An illegal last move (the AI's when it had none) is shown without an animation.
+        QFile record(dir_.filePath("record/client/Team_7.txt"));
+        QVERIFY(record.open(QIODevice::WriteOnly));
+        record.write("A2-A3 A1-A1 I#");
+        record.close();
+        GameController illegal(dir_.path(), nullptr);
+        QVERIFY(illegal.startReplay());
+        QSignalSpy moved(&illegal, &GameController::moved);
+        illegal.replayGo(1);
+        QCOMPARE(moved.count(), 1);
+        illegal.replayGo(2);
+        QCOMPARE(illegal.replayStep(), 2);
+        QCOMPARE(moved.count(), 1);
     }
 
     void resignAndTimeout() {

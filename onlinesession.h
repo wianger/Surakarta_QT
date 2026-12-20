@@ -42,7 +42,8 @@ class OnlineSession : public QObject {
     void message(bool sent, const NetworkData& data);
     /// READY_OP back: a game against Opponent(), we play Side().
     void started();
-    /// A move has been played on State(), ours or the opponent's.
+    /// A legal move has been played on State(), ours or the opponent's. An illegal one is not
+    /// played: the server's END_OP follows.
     void moved(const SurakartaMove& move, bool mine);
     /// END_OP: State() holds the final position and the result.
     void ended(SurakartaEndReason reason, SurakartaPlayer winner);

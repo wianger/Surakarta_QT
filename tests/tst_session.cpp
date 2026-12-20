@@ -94,6 +94,18 @@ class TestSession : public QObject {
         }
     }
 
+    // An illegal move is not played on either side: no move to show, the server's verdict next.
+    void illegalMove() {
+        Start();
+        QSignalSpy black_moved(black_.get(), &OnlineSession::moved), white_moved(white_.get(), &OnlineSession::moved);
+        QSignalSpy ended(white_.get(), &OnlineSession::ended);
+        QVERIFY(black_->Play(SurakartaMove({0, 0}, {0, 0}, PieceColor::BLACK)));  // A1-A1
+        QVERIFY(ended.wait(5000));
+        QCOMPARE(ended[0][0].value<SurakartaEndReason>(), SurakartaEndReason::ILLIGAL_MOVE);
+        QCOMPARE(black_moved.count(), 0);
+        QCOMPARE(white_moved.count(), 0);
+    }
+
     void notMyTurn() {
         Start();
         QVERIFY(!white_->Play(white_->State()->LegalMoves().empty() ? SurakartaMove() : SurakartaMove({0, 4}, {0, 3}, PieceColor::WHITE)));
