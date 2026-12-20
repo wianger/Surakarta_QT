@@ -51,8 +51,9 @@ SurakartaServer::Player* SurakartaServer::Find(QTcpSocket* socket) {
 }
 
 SurakartaServer::Player* SurakartaServer::Opponent(const Player& player) {
+    // Not one whose connection has closed: its Leave() is queued, it may not have run yet.
     for (Player& other : players_)
-        if (other.socket != player.socket && other.ready)
+        if (other.socket != player.socket && other.ready && other.socket->state() == QAbstractSocket::ConnectedState)
             return &other;
     return nullptr;
 }

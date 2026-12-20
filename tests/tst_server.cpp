@@ -97,6 +97,23 @@ class TestServer : public QObject {
         QCOMPARE(c.Next().op, OPCODE::REJECT_OP);
     }
 
+    // A ready player whose connection closes as the other's READY arrives is no opponent: the
+    // other keeps waiting instead of getting a game that ends at once.
+    void readyPeerGone() {
+        int games = 0;
+        for (int k = 0; k < 5; k++) {
+            Client a(port_), b(port_);
+            a.Ready("A", "BLACK");
+            a.Ready("A", "BLACK");  // refused: the first has arrived, A is ready
+            QCOMPARE(a.Next().data2, QString("already_ready"));
+            a.tcp->abort();  // gone, and B ready in the same breath
+            b.Ready("B", "WHITE");
+            b.tcp->flush();
+            games += b.Next(300).op == OPCODE::READY_OP;
+        }
+        QCOMPARE(games, 0);
+    }
+
     void illegalAndOutOfTurn() {
         {
             auto [a, b] = Game();
