@@ -214,6 +214,22 @@ class TestController : public QObject {
         black.resign();
         QVERIFY(black.startReplay());
         QVERIFY(black.flipped());
+        black.leave();  // "New game", then "Replay": still that game's view
+        QVERIFY(black.startReplay());
+        QVERIFY(black.flipped());
+
+        // The replay plays the record out, whatever no-capture limit the last local game had.
+        GameController limit(dir_.path(), nullptr);
+        limit.startLocal(6, 30, 1);
+        limit.leave();
+        QFile quiet(dir_.filePath("record/client/Team_7.txt"));
+        QVERIFY(quiet.open(QIODevice::WriteOnly));
+        quiet.write("A2-A3 A5-A4 B2-B3 B5-B4");
+        quiet.close();
+        QVERIFY(limit.startReplay());
+        limit.replayGo(4);
+        QCOMPARE(limit.State()->At({1, 3}), PieceColor::WHITE);  // B4
+        QCOMPARE(limit.State()->At({1, 2}), PieceColor::BLACK);  // B3
 
         // An illegal last move (the AI's when it had none) is shown without an animation.
         QFile record(dir_.filePath("record/client/Team_7.txt"));

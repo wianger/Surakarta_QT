@@ -9,8 +9,12 @@
 #include <QtConcurrent/QtConcurrentRun>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace {
+
+// A replay shows the record's moves as they were played: no limit of its own ends it early.
+constexpr unsigned int kReplayNoCaptureLimit = std::numeric_limits<unsigned int>::max();
 
 int Index(SurakartaPosition p, unsigned int n) {
     return static_cast<int>(p.y * n + p.x);
@@ -36,6 +40,7 @@ GameController::GameController(const QString& folder, QObject* parent)
         selected_ = -1;
         result_.clear();
         game_id_++;
+        game_flipped_ = flipped();
         emit cleared();
         Note("Game against " + (session_->Opponent().isEmpty() ? QString("an unnamed player") : session_->Opponent()) +
              ", playing " + player2str(session_->Side()));
@@ -101,7 +106,7 @@ QVariantList GameController::targets() const {
 
 bool GameController::flipped() const {
     if (mode_ == Replay)
-        return replay_flipped_;
+        return game_flipped_;
     SurakartaPlayer ours = SurakartaPlayer::NONE;
     if (mode_ == Local && ai_side_ != SurakartaPlayer::NONE)
         ours = ReverseColor(ai_side_);
@@ -169,6 +174,7 @@ QString GameController::startLocal(int boardSize, int seconds, int maxNoCaptureR
     seconds_ = static_cast<unsigned int>(seconds);
     max_round_ = static_cast<unsigned int>(maxNoCaptureRound);
     state_.emplace(boardSize, max_round_);
+    game_flipped_ = flipped();
     selected_ = -1;
     result_.clear();
     game_id_++;
@@ -460,7 +466,6 @@ bool GameController::startReplay() {
     unsigned int n = std::max(kDefaultBoardSize, needed + needed % 2);
     if (state_ && state_->Size() >= needed)
         n = state_->Size();
-    replay_flipped_ = flipped();
     if (mode_ == Online)
         session_->Leave();
     mode_ = Replay;
@@ -469,7 +474,7 @@ bool GameController::startReplay() {
     time_left_ = 0;
     emit clockChanged();
     replay_ = std::move(moves);
-    state_.emplace(n, max_round_);
+    state_.emplace(n, kReplayNoCaptureLimit);
     replay_step_ = 0;
     replayGo(0);
     return true;
@@ -480,7 +485,7 @@ void GameController::replayGo(int n) {
         return;
     const std::size_t target = static_cast<std::size_t>(std::clamp(n, 0, static_cast<int>(replay_.size())));
     // Set the board up again and play the first moves: always right, even across captures.
-    SurakartaState state(state_->Size(), max_round_);
+    SurakartaState state(state_->Size(), kReplayNoCaptureLimit);
     for (std::size_t k = 0; k + 1 < target; k++)
         state.Move(replay_[k]);
     bool animated = false;
