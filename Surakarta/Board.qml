@@ -185,6 +185,7 @@ Item {
         model: board.n * board.n
         Item {
             id: square
+            objectName: "square"
             required property int index
             readonly property int sx: index % board.n
             readonly property int sy: Math.floor(index / board.n)

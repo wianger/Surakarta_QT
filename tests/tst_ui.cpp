@@ -94,9 +94,18 @@ class TestUi : public QObject {
     void ourSideBelow() {
         game_->startLocal(6, 30, 40, "WHITE");
         QVERIFY(game_->flipped());
-        const QPoint black = Square(0, 1), white = Square(0, 4);
-        QVERIFY(black.y() > white.y());  // Black below White
-        QTest::mouseClick(window_, Qt::LeftButton, {}, black);
+        QQuickItem *black = nullptr, *white = nullptr;  // where the board draws A2 and A5
+        for (QQuickItem* item : Item("board")->childItems()) {
+            if (item->objectName() != "square")
+                continue;
+            if (item->property("index").toInt() == 1 * 6 + 0)
+                black = item;
+            if (item->property("index").toInt() == 4 * 6 + 0)
+                white = item;
+        }
+        QVERIFY(black && white);
+        QVERIFY(black->y() > white->y());  // Black below White
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
         QCOMPARE(game_->selected(), 1 * 6 + 0);
         game_->leave();
     }
@@ -108,12 +117,19 @@ class TestUi : public QObject {
         QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));
         game_->resign();
         QVERIFY(game_->startReplay());
-        for (const char* name : {"back", "next", "replaySlider"}) {
-            QQuickItem* item = Item(name);
-            QVERIFY2(item && item->isVisible(), name);
-            const QRectF r = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
-            QVERIFY2(r.right() <= window_->width() && r.bottom() <= window_->height(), name);
+        const QSize before = window_->size();
+        for (const QSize size : {before, window_->minimumSize()}) {  // in the default and the smallest window
+            window_->resize(size);
+            QTRY_VERIFY(window_->contentItem()->width() == size.width() && window_->contentItem()->height() == size.height());
+            for (const char* name : {"back", "next", "replaySlider"}) {
+                QQuickItem* item = Item(name);
+                QVERIFY2(item && item->isVisible(), name);
+                const QRectF r = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+                QVERIFY2(r.right() <= size.width() && r.bottom() <= size.height(), name);
+            }
         }
+        window_->resize(before);
+        QTRY_COMPARE(window_->size(), before);
         QTest::keyClick(window_, Qt::Key_Right);  // the arrow keys step as Next and Back do
         QCOMPARE(game_->replayStep(), 1);
         QTest::keyClick(window_, Qt::Key_Left);

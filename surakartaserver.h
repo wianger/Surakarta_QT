@@ -25,7 +25,6 @@ class SurakartaServer : public QObject {
     explicit SurakartaServer(Options options, QObject* parent = nullptr);
     bool Listen(quint16 port, const QHostAddress& address = QHostAddress::Any);
     quint16 Port() const { return server_->serverPort(); }
-    bool Playing() const { return state_.has_value(); }
 
    signals:
     /// quit_when_empty: the last client has left after a game.
