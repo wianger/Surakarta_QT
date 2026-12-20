@@ -347,8 +347,8 @@ SurakartaMove SurakartaAgent::CalculateMove(const SurakartaState& state) {
     const unsigned int n = state.Size();
     const PieceColor me = state.Info().current_player_;
     if (n != n_)
-        Prepare(n);
-    if (state.MaxNoCaptureRound() != max_quiet_)  // the scores stored were for another limit
+        Prepare(n);                                    // an empty table too
+    else if (state.MaxNoCaptureRound() != max_quiet_)  // the scores stored were for another limit
         std::fill(table_.begin(), table_.end(), Entry{});
     max_quiet_ = state.MaxNoCaptureRound();
     if (quiet_keys_.size() != max_quiet_ + 2) {  // 0 .. max_quiet_ + 1
