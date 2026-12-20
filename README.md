@@ -12,7 +12,7 @@
 
 ## 构建
 
-需要 CMake 3.28 以上、Qt 6（Core、Network、Concurrent、Quick、QuickControls2、Test）和支持 C++23 的编译器。CI 验证过的是 Linux 上的 Qt 6.13.0 和 Windows 上的 Qt 6.10.3，更早的版本没有验证。
+需要 CMake 3.28 以上、Qt 6（Core、Network、Concurrent、Quick、QuickControls2，测试另需 Test、QuickTest）和支持 C++23 的编译器。CI 验证过的是 Linux 上的 Qt 6.13.0 和 Windows 上的 Qt 6.10.3，更早的版本没有验证。
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_PREFIX_PATH=<Qt 安装目录>/gcc_64

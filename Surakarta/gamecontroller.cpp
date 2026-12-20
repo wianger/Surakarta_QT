@@ -48,7 +48,6 @@ GameController::GameController(const QString& folder, QObject* parent)
              ", playing " + player2str(session_->Side()));
         StartClock();
         emit changed();
-        Think();  // if "AI play" is on and we move first
     });
     connect(session_, &OnlineSession::moved, this, [this](const SurakartaMove& move, bool mine) {
         const SurakartaState before = *state_;
