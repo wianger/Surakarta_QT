@@ -136,6 +136,78 @@ class TestSession : public QObject {
         session.Leave();
     }
 
+    // Our move that ends the game (here the 40th without a capture) ends our turns too: no "your
+    // move" and no further move sent or recorded while the server's END_OP is on its way.
+    void noMoveAfterOwnLast() {
+        NetworkServer fake;
+        QVERIFY(fake.listen(QHostAddress::LocalHost));
+        QTcpSocket* peer = nullptr;
+        QStringList sent;  // our moves as the server sees them
+        connect(&fake, &NetworkServer::receive, this, [&](QTcpSocket* client, const NetworkData& d) {
+            if (d.op == OPCODE::READY_OP)
+                peer = client;
+            if (d.op == OPCODE::MOVE_OP)
+                sent << d.data1 + "-" + d.data2;
+        });
+        QDir(dir_.path()).mkpath("last");
+        OnlineSession session(dir_.filePath("last"));
+        QSignalSpy started(&session, &OnlineSession::started), moved(&session, &OnlineSession::moved);
+        session.Connect("127.0.0.1", fake.serverPort(), "A", "WHITE");
+        QTRY_VERIFY(peer);
+        fake.send(peer, NetworkData(OPCODE::READY_OP, "B", "WHITE", "1"));
+        QVERIFY(started.wait(5000));
+        // Both sides move a piece one step and back, never capturing: White makes the 40th move.
+        const auto quiet = [](const SurakartaState& s) {
+            for (const SurakartaMove& m : s.LegalMoves())
+                if (s.At(m.to) == PieceColor::NONE)
+                    return m;
+            return SurakartaMove();
+        };
+        while (!session.State()->Info().IsEnd()) {
+            const SurakartaMove black = quiet(*session.State());
+            const qsizetype before = moved.count();
+            fake.send(peer, NetworkData(OPCODE::MOVE_OP, PositionToString(black.from), PositionToString(black.to), ""));
+            QTRY_COMPARE(moved.count(), before + 1);
+            QVERIFY2(!session.State()->Info().IsEnd(), "the game ended on Black's move");
+            QVERIFY(session.MyTurn());
+            QVERIFY(session.Play(quiet(*session.State())));
+        }
+        QCOMPARE(session.State()->Info().end_reason_, SurakartaEndReason::STALEMATE);
+        QTRY_COMPARE(sent.size(), static_cast<qsizetype>(session.State()->MovesPlayed() / 2));
+        QVERIFY(!session.MyTurn());
+        QVERIFY(!session.Play(quiet(SurakartaState(6, 40))));  // nothing more is sent or recorded
+        QTest::qWait(200);
+        QCOMPARE(sent.size(), static_cast<qsizetype>(session.State()->MovesPlayed() / 2));
+        QCOMPARE(RecordMoves(Read(session.RecordFile())).size(), std::size_t(session.State()->MovesPlayed()));
+        session.Leave();
+    }
+
+    // A move the server relays from the opponent is the opponent's: one of our pieces "moved" by
+    // the opponent out of turn is not played on our board.
+    void opponentMovesOnlyTheirs() {
+        NetworkServer fake;
+        QVERIFY(fake.listen(QHostAddress::LocalHost));
+        QTcpSocket* peer = nullptr;
+        connect(&fake, &NetworkServer::receive, this, [&](QTcpSocket* client, const NetworkData& d) {
+            if (d.op == OPCODE::READY_OP)
+                peer = client;
+        });
+        QDir(dir_.path()).mkpath("theirs");
+        OnlineSession session(dir_.filePath("theirs"));
+        QSignalSpy started(&session, &OnlineSession::started), moved(&session, &OnlineSession::moved);
+        session.Connect("127.0.0.1", fake.serverPort(), "A", "BLACK");
+        QTRY_VERIFY(peer);
+        fake.send(peer, NetworkData(OPCODE::READY_OP, "B", "BLACK", "1"));
+        QVERIFY(started.wait(5000));
+        QVERIFY(session.MyTurn());
+        fake.send(peer, NetworkData(OPCODE::MOVE_OP, "A2", "A3", ""));  // our piece, our turn
+        QTest::qWait(300);
+        QCOMPARE(moved.count(), 0);
+        QCOMPARE(session.State()->At({0, 1}), PieceColor::BLACK);
+        QCOMPARE(session.State()->At({0, 2}), PieceColor::NONE);
+        session.Leave();
+    }
+
     void notMyTurn() {
         Start();
         QVERIFY(!white_->Play(white_->State()->LegalMoves().empty() ? SurakartaMove() : SurakartaMove({0, 4}, {0, 3}, PieceColor::WHITE)));

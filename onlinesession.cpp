@@ -87,7 +87,8 @@ void OnlineSession::Receive(const NetworkData& data) {
                 break;
             SurakartaState& state = *state_;
             record_.Add(data.data1, data.data2);
-            const SurakartaMove move(StringToPosition(data.data1), StringToPosition(data.data2), state.Info().current_player_);
+            // The opponent's, whoever is to move: a move out of turn is then illegal here as on the server.
+            const SurakartaMove move(StringToPosition(data.data1), StringToPosition(data.data2), ReverseColor(side_));
             const bool legal = state.Move(move).IsLegal();
             if (data.data3 == "998244353") {  // END_OP follows: no more moves
                 in_game_ = false;

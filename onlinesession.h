@@ -33,7 +33,9 @@ class OnlineSession : public QObject {
     /// The game being played or the last one, as the rules see it; nullptr before the first.
     const SurakartaState* State() const { return state_ ? &*state_ : nullptr; }
     SurakartaPlayer Side() const { return side_; }
-    bool MyTurn() const { return in_game_ && state_ && state_->Info().current_player_ == side_; }
+    /// Ours to move: in a game not yet over by the rules (our last move may have ended it while
+    /// the server's END_OP is on its way) and our colour's turn.
+    bool MyTurn() const { return in_game_ && state_ && !state_->Info().IsEnd() && state_->Info().current_player_ == side_; }
     QString Opponent() const { return opponent_; }
     QString RecordFile() const { return record_.FileName(); }
 
