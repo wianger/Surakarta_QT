@@ -47,12 +47,7 @@ ApplicationWindow {
 
         Board {
             id: board
-            onSettled: {
-                if (window.resultPending) {
-                    window.resultPending = false
-                    resultDialog.open()
-                }
-            }
+            onSettled: window.settle()
             objectName: "board"
             game: controller
             opacity: controller.mode === GameController.Idle ? 0 : 1  // no game yet: the start panel instead

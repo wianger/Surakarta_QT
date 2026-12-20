@@ -393,6 +393,7 @@ class TestController : public QObject {
         other.Ready();
         third.startOnline("127.0.0.1", server.Port(), "C", "BLACK", "1");  // the colour is taken
         QVERIFY(third_notices.wait(5000));
+        QVERIFY(third_notices[0][0].toString().startsWith("The server rejected the game"));  // not a lost connection
         QCOMPARE(third.mode(), int(GameController::Idle));
     }
 

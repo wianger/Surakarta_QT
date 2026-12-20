@@ -93,6 +93,10 @@ class TestSession : public QObject {
             QCOMPARE(Read(white_->RecordFile()), record);
             QCOMPARE(RecordMoves(record).size(), std::size_t(black_->State()->MovesPlayed()));
         }
+        // The log's move numbers: READY_OP, between games, is at 0, not at the last game's last move.
+        for (const QString& line : Read(dir_.filePath("b/log/client/Team_7.log")).split('\n'))
+            if (line.contains("READY_OP"))
+                QVERIFY2(line.contains(" step 0 "), qPrintable(line));
     }
 
     // An illegal move is not played on either side: no move to show, the server's verdict next.
@@ -262,6 +266,21 @@ class TestSession : public QObject {
         black_->Connect("127.0.0.1", server_->Port(), "A", "");
         QCOMPARE(black_->Side(), PieceColor::NONE);
         black_->Leave();
+    }
+
+    // Left while still connecting: no READY_OP once the connection is made, so no game is started
+    // (and resigned) with whoever waits.
+    void leaveWhileConnecting() {
+        NetworkServer fake;
+        QVERIFY(fake.listen(QHostAddress::LocalHost));
+        int readies = 0;
+        connect(&fake, &NetworkServer::receive, this, [&](QTcpSocket*, const NetworkData& d) { readies += d.op == OPCODE::READY_OP; });
+        QDir(dir_.path()).mkpath("early");
+        OnlineSession session(dir_.filePath("early"));
+        session.Connect("127.0.0.1", fake.serverPort(), "A", "");
+        session.Leave();  // before the connection is made
+        QTest::qWait(300);
+        QCOMPARE(readies, 0);
     }
 
     void leaveIsQuiet() {

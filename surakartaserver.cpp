@@ -102,6 +102,8 @@ void SurakartaServer::Receive(QTcpSocket* socket, const NetworkData& data) {
 }
 
 void SurakartaServer::Ready(Player& player, const NetworkData& data) {
+    if (player.socket->state() != QAbstractSocket::ConnectedState)
+        return;  // leaving (LEAVE_OP came first in the same read): no one to play
     static const QRegularExpression name("^[A-Za-z0-9_]*$");
     bool room_ok = true;
     const int room = data.data3.isEmpty() ? 1 : data.data3.toInt(&room_ok);

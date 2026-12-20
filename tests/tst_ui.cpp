@@ -1,5 +1,6 @@
 // The QML window itself: it loads, the start panel starts a game, the board takes clicks where
 // its squares are drawn and scales with the window.
+#include <QtQuickTest/quicktest.h>
 #include <QElapsedTimer>
 #include <QFont>
 #include <QQmlApplicationEngine>
@@ -50,8 +51,8 @@ class TestUi : public QObject {
     void initTestCase() {
         QQuickStyle::setStyle("Fusion");
         engine_ = std::make_unique<QQmlApplicationEngine>();
-        QStringList warnings;
-        connect(engine_.get(), &QQmlApplicationEngine::warnings, this, [&](const QList<QQmlError>& list) {
+        QStringList warnings;  // while loading; later warnings fail their test (init())
+        const auto loading = connect(engine_.get(), &QQmlApplicationEngine::warnings, this, [&](const QList<QQmlError>& list) {
             for (const QQmlError& e : list)
                 warnings << e.toString();
         });
@@ -62,6 +63,7 @@ class TestUi : public QObject {
         QVERIFY(QTest::qWaitForWindowExposed(window_));
         game_ = window_->findChild<GameController*>("game");
         QVERIFY(game_);
+        disconnect(loading);  // `warnings` ends here
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
@@ -177,9 +179,9 @@ class TestUi : public QObject {
         QCOMPARE(waiting.value(QString::number(3 * 6)).toInt(), -1);
         QTest::mouseClick(window_, Qt::LeftButton, {}, Square(1, 1));  // Black's turn, but not shown yet
         QCOMPARE(game_->selected(), -1);
-        QTRY_COMPARE(board->property("movingTo").toInt(), 3 * 6 + 0);  // then A4's turn, faster
+        QTRY_VERIFY(board->property("queue").toList().isEmpty());  // then A4's turn, faster
         QCOMPARE(board->property("movingPiece").toInt(), int(PieceColor::WHITE));
-        QVERIFY(board->property("queue").toList().isEmpty());
+        QVERIFY(board->property("waiting").toMap().isEmpty());
         QTest::mouseClick(window_, Qt::LeftButton, {}, Square(1, 1));  // shown now: B2 can be chosen
         QCOMPARE(game_->selected(), 1 * 6 + 1);
         QTRY_VERIFY(!board->property("animating").toBool());
@@ -389,7 +391,7 @@ class TestUi : public QObject {
         ClickItem("replay");
         QCOMPARE(game_->mode(), int(GameController::Replay));
         QVERIFY(!enabled("replay"));
-        QTest::qWait(50);  // the replay's controls laid out: New game where it is drawn
+        QVERIFY(QQuickTest::qWaitForPolish(window_));  // laid out again: New game where it is drawn
         ClickItem("leave");
         QCOMPARE(game_->mode(), int(GameController::Idle));
         QTRY_VERIFY(Item("start")->isVisible());

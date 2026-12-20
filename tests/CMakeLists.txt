@@ -1,4 +1,4 @@
-find_package(Qt6 REQUIRED COMPONENTS Test)
+find_package(Qt6 REQUIRED COMPONENTS Test QuickTest)
 
 # Each test runs in its own folder under the build tree (they write record/ and log/).
 function(surakarta_test name)
@@ -19,7 +19,7 @@ surakarta_test(tst_core protocol)
 surakarta_test(tst_server server_lib)
 surakarta_test(tst_session server_lib)
 surakarta_test(tst_controller surakarta_app server_lib)
-surakarta_test(tst_ui surakarta_app surakarta_appplugin Qt6::QuickControls2)
+surakarta_test(tst_ui surakarta_app surakarta_appplugin Qt6::QuickControls2 Qt6::QuickTest)
 surakarta_test(tst_programs Qt6::Network)
 target_compile_definitions(tst_programs PRIVATE
     SERVER_EXE="$<TARGET_FILE:Server_Team_7>" CLIENT_EXE="$<TARGET_FILE:Client_Team_7>")

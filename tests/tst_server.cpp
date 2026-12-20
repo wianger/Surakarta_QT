@@ -132,6 +132,22 @@ class TestServer : public QObject {
         }
     }
 
+    // READY_OP behind LEAVE_OP in one write: the connection is closing as READY_OP is read. That
+    // player is no one to start a game with (StartGame() would find one ready player, not two).
+    void readyAfterLeave() {
+        Client a(port_), b(port_);
+        a.Ready("A", "BLACK");
+        a.Ready("A", "BLACK");  // refused: the first has arrived, A is ready
+        QCOMPARE(a.Next().data2, QString("already_ready"));
+        b.tcp->write(NetworkData(OPCODE::LEAVE_OP, "B", "", "").encode() + NetworkData(OPCODE::READY_OP, "B", "WHITE", "1").encode());
+        b.tcp->flush();
+        QCOMPARE(a.Next(500).op, OPCODE::LEAVE_OP);  // nothing: no game
+        // And the server is still there for the next one.
+        Client c(port_);
+        c.Ready("C", "WHITE");
+        QCOMPARE(a.Next().data1, QString("C"));
+    }
+
     void illegalAndOutOfTurn() {
         {
             auto [a, b] = Game();

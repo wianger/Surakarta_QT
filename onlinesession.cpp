@@ -9,7 +9,8 @@ OnlineSession::OnlineSession(const QString& folder, QObject* parent)
     });
     connect(tcp_, &QTcpSocket::connected, this, [this] {
         log_.Note("connected to " + tcp_->peerAddress().toString() + ":" + QString::number(tcp_->peerPort()));
-        Ready();
+        if (!leaving_)  // left while connecting: the connection closes, no game wanted
+            Ready();
     });
     connect(tcp_, &QTcpSocket::errorOccurred, this, [this] {
         if (leaving_)

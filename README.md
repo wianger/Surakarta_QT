@@ -63,4 +63,4 @@ AI 是迭代加深的 alpha-beta 搜索，带静态搜索（只看吃子）和�
 - `tst_ui`：加载 QML 窗口（任何 QML 警告都算失败），点开局按钮、在棋盘上点击走子（含我方在下时的倒转棋盘）、开局面板选 AI 对手、各按钮在对局中、结束后和回放中是否可用、回放控件在最小窗口内、方向键和后退、连续前进时直接跳到、动画排队、结算框等动画放完再弹（点 Replay 或 Play again 时先弹，离开时作废）、结束时清掉选中、长提示换行、消息栏只在底部时跟随、坐标字在 26 路最小窗口下不重叠、开局面板不挡消息栏、窗口放大后棋盘跟着缩放；
 - `tst_programs`：按课程测试脚本运行构建出的服务端和两个客户端，比对三份行棋记录。
 
-代码格式用 `.clang-format`（clang-format 23），C++ 静态检查用 `.clang-tidy`（clang-tidy 23），QML 用 Qt 自带的 qmllint（`cmake --build build --target all_qmllint`）。GitHub Actions 在每次推送时于 Ubuntu 和 Windows 上构建并运行测试，在 Ubuntu 上做这三项检查（测试失败也照做），并在 Ubuntu 上用 AddressSanitizer 和 UndefinedBehaviorSanitizer 另编一份再跑全部测试（内存越界、释放后使用、泄漏和未定义行为都算失败）。
+代码格式用 `.clang-format`（clang-format 23），C++ 静态检查用 `.clang-tidy`（clang-tidy 23），QML 用 Qt 自带的 qmllint（`cmake --build build --target all_qmllint`）。GitHub Actions 在每次推送和拉取请求时于 Ubuntu 和 Windows 上构建并运行测试，在 Ubuntu 上做这三项检查（测试失败也照做），并在 Ubuntu 上用 AddressSanitizer 和 UndefinedBehaviorSanitizer 另编一份再跑全部测试（内存越界、释放后使用、泄漏和未定义行为都算失败）。

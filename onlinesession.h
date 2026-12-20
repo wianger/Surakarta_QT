@@ -57,7 +57,8 @@ class OnlineSession : public QObject {
    private:
     void Receive(const NetworkData& data);
     void Send(const NetworkData& data);
-    unsigned int Step() const { return state_ ? state_->Info().num_round_ : 0; }
+    /// The move number for the log: 0 between games, not the last game's.
+    unsigned int Step() const { return state_ && (in_game_ || end_due_) ? state_->Info().num_round_ : 0; }
 
     QTcpSocket* tcp_;
     NetworkSocket* socket_;

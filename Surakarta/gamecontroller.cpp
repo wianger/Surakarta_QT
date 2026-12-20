@@ -227,7 +227,7 @@ QString GameController::startOnline(const QString& host, int port, const QString
 void GameController::clickSquare(int x, int y) {
     // Not while the AI is to move; a search still running after "Stop AI" does not count, as its
     // result will be dropped.
-    if (!state_ || !playing() || !MyTurn() || AiMoves())
+    if (!state_ || !MyTurn() || AiMoves())  // MyTurn(): in a game too
         return;
     const unsigned int n = state_->Size();
     if (x < 0 || y < 0 || x >= static_cast<int>(n) || y >= static_cast<int>(n))
