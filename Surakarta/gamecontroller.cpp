@@ -167,7 +167,8 @@ QString GameController::startLocal(int boardSize, int seconds, int maxNoCaptureR
         return "The countdown and the no-capture limit must be positive whole numbers.";
     if (!aiSide.isEmpty() && aiSide != "BLACK" && aiSide != "WHITE")
         return "The AI plays BLACK, WHITE, or no side.";
-    ai_side_ = aiSide.isEmpty() ? SurakartaPlayer::NONE : aiSide == "BLACK" ? SurakartaPlayer::BLACK : SurakartaPlayer::WHITE;
+    ai_side_ = aiSide.isEmpty() ? SurakartaPlayer::NONE : aiSide == "BLACK" ? SurakartaPlayer::BLACK
+                                                                            : SurakartaPlayer::WHITE;
     if (mode_ == Online)
         session_->Leave();
     mode_ = Local;

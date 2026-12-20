@@ -9,4 +9,4 @@ Checks: >
   -bugprone-easily-swappable-parameters,
   -performance-enum-size,
   -bugprone-narrowing-conversions
-HeaderFilterRegex: '.*/Surakarta_QT/[^/]+\.h$'
+HeaderFilterRegex: '.*/Surakarta_QT/(Surakarta/)?[^/]+\.h$'

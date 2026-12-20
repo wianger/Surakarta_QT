@@ -41,11 +41,11 @@ jobs:
           ! grep -q "Warning" qmllint.log
       - name: clang-tidy
         if: runner.os == 'Linux'
-        run: pipx run --spec clang-tidy==21.1.6 clang-tidy -p build --quiet --warnings-as-errors='*' *.cpp tests/*.cpp
+        run: pipx run --spec clang-tidy==21.1.6 clang-tidy -p build --quiet --warnings-as-errors='*' *.cpp tests/*.cpp Surakarta/*.cpp
 
   format:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: clang-format
-        run: pipx run --spec clang-format==21.1.8 clang-format --dry-run --Werror *.cpp *.h tests/*.cpp NetworkLibrary/*.cpp NetworkLibrary/*.h
+        run: pipx run --spec clang-format==21.1.8 clang-format --dry-run --Werror *.cpp *.h tests/*.cpp Surakarta/*.cpp Surakarta/*.h NetworkLibrary/*.cpp NetworkLibrary/*.h
