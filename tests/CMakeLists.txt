@@ -7,7 +7,12 @@ function(surakarta_test name)
     set(dir ${CMAKE_CURRENT_BINARY_DIR}/${name}.run)
     file(MAKE_DIRECTORY ${dir})
     add_test(NAME ${name} COMMAND ${name} WORKING_DIRECTORY ${dir})
-    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+    set(env "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+    if(WIN32)  # offscreen on Windows looks for fonts in Qt's own folder, which ships none
+        file(TO_CMAKE_PATH "$ENV{WINDIR}/Fonts" fonts)
+        list(APPEND env "QT_QPA_FONTDIR=${fonts}")
+    endif()
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "${env}")
 endfunction()
 
 surakarta_test(tst_core protocol)
