@@ -99,7 +99,13 @@ ApplicationWindow {
                     objectName: "replay"
                     text: "Replay"
                     enabled: !controller.playing && controller.mode !== GameController.Replay
-                    onClicked: controller.startReplay()
+                    onClicked: {
+                        if (window.resultPending) {  // the settlement first, not lost with the animation
+                            window.resultPending = false
+                            resultDialog.open()
+                        }
+                        controller.startReplay()
+                    }
                 }
                 Button {
                     objectName: "leave"

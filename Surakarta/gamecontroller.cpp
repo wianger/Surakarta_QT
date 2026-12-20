@@ -349,6 +349,7 @@ void GameController::Finish(SurakartaEndReason reason, SurakartaPlayer winner) {
     if (auto* clipboard = QGuiApplication::clipboard())
         clipboard->setText(result_);
     ai_on_ = false;
+    selected_ = -1;  // nothing more to move
     emit changed();
     emit gameOver(result_);
 }
@@ -504,7 +505,9 @@ void GameController::replayGo(int n) {
     if (target > 0) {
         const SurakartaState before = state;
         const bool legal = state.Move(replay_[target - 1]).IsLegal();
-        if (legal && target == replay_step_ + 1) {  // one legal step forward: animated
+        // One legal step forward is animated, unless the step before is still being shown: then
+        // straight there, so that a held key or a dragged slider never leaves the board behind.
+        if (legal && target == replay_step_ + 1 && shown_at_ <= std::chrono::steady_clock::now()) {
             const PieceColor taken = before.At(replay_[target - 1].to);
             state_ = state;
             Show(replay_[target - 1], taken == PieceColor::NONE ? -1 : static_cast<int>(taken), before);

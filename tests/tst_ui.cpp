@@ -26,6 +26,14 @@ class TestUi : public QObject {
         QVERIFY2(item, name);
         QTest::mouseClick(window_, Qt::LeftButton, {}, item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
     }
+    /// Waits for the settlement and closes it, so that it does not stand over the next test's clicks.
+    void CloseResult() {
+        QObject* result = window_->findChild<QObject*>("result");
+        QVERIFY(result);
+        QTRY_VERIFY(result->property("opened").toBool());
+        QTest::keyClick(window_, Qt::Key_Escape);
+        QTRY_VERIFY(!result->property("opened").toBool());
+    }
     QPoint Square(int x, int y) const {
         QQuickItem* board = Item("board");
         const qreal unit = board->property("unit").toReal();
@@ -276,6 +284,51 @@ class TestUi : public QObject {
         game_->leave();
         window_->resize(before);
         QTRY_COMPARE(window_->size(), before);
+    }
+
+    // A piece chosen when the game ends is let go: no ring or targets left on the finished board.
+    void selectionEndsWithTheGame() {
+        game_->startLocal(6, 30, 40);
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
+        QCOMPARE(game_->selected(), 1 * 6 + 0);
+        game_->resign();
+        QCOMPARE(game_->selected(), -1);
+        QVERIFY(game_->targets().isEmpty());
+        CloseResult();
+        game_->leave();
+    }
+
+    // Steps faster than their animations jump: the board is at the replay's move at once.
+    void replayKeepsUp() {
+        game_->startLocal(6, 30, 40);
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 4));
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 3));
+        game_->resign();
+        CloseResult();
+        QVERIFY(game_->startReplay());
+        QQuickItem* board = Item("board");
+        QTest::keyClick(window_, Qt::Key_Right);
+        QVERIFY(board->property("animating").toBool());  // one step: shown moving
+        QTest::keyClick(window_, Qt::Key_Right);         // the next before it arrives: no queue, there at once
+        QCOMPARE(game_->replayStep(), 2);
+        QVERIFY(board->property("queue").toList().isEmpty());
+        QVERIFY(!board->property("animating").toBool());
+        QCOMPARE(game_->cells()[3 * 6 + 0].toInt(), int(PieceColor::WHITE));
+        game_->leave();
+    }
+
+    // Replay clicked while the settlement waits for the last move's animation: it opens, not lost.
+    void resultBeforeReplay() {
+        game_->startLocal(6, 30, 1);  // the first move ends the game
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));
+        QVERIFY(Item("board")->property("animating").toBool());
+        ClickItem("replay");
+        QCOMPARE(game_->mode(), int(GameController::Replay));
+        CloseResult();
+        game_->leave();
     }
 
     void scales() {
