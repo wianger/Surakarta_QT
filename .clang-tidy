@@ -8,5 +8,11 @@ Checks: >
   misc-unused-parameters,
   -bugprone-easily-swappable-parameters,
   -performance-enum-size,
-  -bugprone-narrowing-conversions
-HeaderFilterRegex: '.*/Surakarta_QT/(Surakarta/)?[^/]+\.h$'
+  -bugprone-narrowing-conversions,
+  -bugprone-random-generator-seed
+# Fixed seeds on purpose: the AI's hash keys and the tests' random games are the same every run.
+CheckOptions:
+  bugprone-signed-bitwise.IgnorePositiveIntegerLiterals: true  # 1 << 20 and the like
+# Our headers wherever the checkout is; not the course's NetworkLibrary or generated ones.
+HeaderFilterRegex: '.*\.h$'
+ExcludeHeaderFilterRegex: '.*/(NetworkLibrary|[^/]*_autogen)/.*'

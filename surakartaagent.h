@@ -4,6 +4,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <exception>
 #include <random>
 #include <vector>
 #include "surakartacore.h"
@@ -41,7 +42,7 @@ class SurakartaAgent {
                               UPPER } bound = EXACT;
         Step best{0, 0, false};
     };
-    struct Timeout {};
+    struct Timeout : std::exception {};  // thrown out of the search when its time is up
 
     std::vector<Step> Moves(const Cells& cells, PieceColor color, bool captures_only = false) const;
     /// Appends the captures of the piece of `color` on `from` (each target once).

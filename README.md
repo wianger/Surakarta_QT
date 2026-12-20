@@ -63,4 +63,4 @@ AI 是迭代加深的 alpha-beta 搜索，带静态搜索（只看吃子）和�
 - `tst_ui`：加载 QML 窗口，点开局按钮、在棋盘上点击走子（含我方在下时的倒转棋盘）、回放控件在窗口内且后退时停掉动画、动画排队、结算框等动画放完再弹且随离开作废、窗口放大后棋盘跟着缩放；
 - `tst_programs`：按课程测试脚本运行构建出的服务端和两个客户端，比对三份行棋记录。
 
-代码格式用 `.clang-format`（clang-format 21），C++ 静态检查用 `.clang-tidy`（clang-tidy 21），QML 用 Qt 自带的 qmllint（`cmake --build build --target all_qmllint`）。GitHub Actions 在每次推送时于 Ubuntu 和 Windows 上构建并运行测试，做这三项检查，并在 Ubuntu 上用 AddressSanitizer 和 UndefinedBehaviorSanitizer 另编一份再跑全部测试（内存越界、释放后使用、泄漏和未定义行为都算失败）。
+代码格式用 `.clang-format`（clang-format 23），C++ 静态检查用 `.clang-tidy`（clang-tidy 23），QML 用 Qt 自带的 qmllint（`cmake --build build --target all_qmllint`）。GitHub Actions 在每次推送时于 Ubuntu 和 Windows 上构建并运行测试，做这三项检查，并在 Ubuntu 上用 AddressSanitizer 和 UndefinedBehaviorSanitizer 另编一份再跑全部测试（内存越界、释放后使用、泄漏和未定义行为都算失败）。
