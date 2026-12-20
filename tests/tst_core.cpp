@@ -7,6 +7,14 @@
 #include "surakartaagent.h"
 #include "surakartacommon.h"
 
+// Built with AddressSanitizer the search runs several times slower: where a test measures how well
+// the AI plays in its time, it is given that much more.
+#ifdef __SANITIZE_ADDRESS__
+constexpr int kSlowdown = 4;
+#else
+constexpr int kSlowdown = 1;
+#endif
+
 namespace {
 
 using Reason = SurakartaIllegalMoveReason;
@@ -240,7 +248,7 @@ class TestCore : public QObject {
         using namespace std::chrono;
         constexpr int kEach = 8, kMissesAllowed = 2;
         for (unsigned n : {10u, 26u}) {
-            SurakartaAgent agent(milliseconds(100));
+            SurakartaAgent agent(milliseconds(100 * kSlowdown));
             std::mt19937 rng(7);
             int free_captures = 0, escapes = 0, missed_captures = 0, missed_escapes = 0;
             double longest = 0;
@@ -275,7 +283,7 @@ class TestCore : public QObject {
             QCOMPARE(escapes, kEach);
             QVERIFY2(missed_captures <= kMissesAllowed, qPrintable(QString("n=%1: %2 free captures passed up").arg(n).arg(missed_captures)));
             QVERIFY2(missed_escapes <= kMissesAllowed, qPrintable(QString("n=%1: %2 pieces left to be captured").arg(n).arg(missed_escapes)));
-            QVERIFY2(longest < 250, qPrintable(QString("n=%1: a move took %2 ms").arg(n).arg(longest)));
+            QVERIFY2(longest < 250 * kSlowdown, qPrintable(QString("n=%1: a move took %2 ms").arg(n).arg(longest)));
         }
     }
 };

@@ -125,7 +125,8 @@ class TestUi : public QObject {
                 QQuickItem* item = Item(name);
                 QVERIFY2(item && item->isVisible(), name);
                 const QRectF r = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
-                QVERIFY2(r.right() <= size.width() && r.bottom() <= size.height(), name);
+                const QString where = QString::asprintf("%s ends at %g, %g in %d x %d", name, r.right(), r.bottom(), size.width(), size.height());
+                QVERIFY2(r.right() <= size.width() && r.bottom() <= size.height(), qPrintable(where));
             }
         }
         window_->resize(before);
