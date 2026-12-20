@@ -68,7 +68,6 @@ ApplicationWindow {
             spacing: 8
 
             Label {
-                objectName: "status"
                 text: controller.status
                 font.pixelSize: 20
                 font.bold: true

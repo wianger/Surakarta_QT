@@ -30,11 +30,11 @@ Pane {
             GridLayout {
                 columns: 2
                 Label { text: "Board size" }
-                SpinBox { id: size; objectName: "size"; from: 6; to: 26; stepSize: 2; value: 6 }
+                SpinBox { id: size; from: 6; to: 26; stepSize: 2; value: 6 }
                 Label { text: "Seconds per move" }
-                SpinBox { id: seconds; objectName: "seconds"; from: 1; to: 600; value: 3 }
+                SpinBox { id: seconds; from: 1; to: 600; value: 3 }
                 Label { text: "No-capture limit" }
-                SpinBox { id: rounds; objectName: "rounds"; from: 1; to: 1000; value: 40 }
+                SpinBox { id: rounds; from: 1; to: 1000; value: 40 }
                 Label { text: "Opponent" }
                 ComboBox {
                     id: opponent
@@ -47,11 +47,11 @@ Pane {
             GridLayout {
                 columns: 2
                 Label { text: "Server" }
-                TextField { id: host; objectName: "host"; text: "127.0.0.1" }
+                TextField { id: host; text: "127.0.0.1" }
                 Label { text: "Port" }
-                TextField { id: port; objectName: "port"; text: "10086"; inputMethodHints: Qt.ImhDigitsOnly }
+                TextField { id: port; text: "10086"; inputMethodHints: Qt.ImhDigitsOnly }
                 Label { text: "User name" }
-                TextField { id: name; objectName: "name"; text: "Team_7" }
+                TextField { id: name; text: "Team_7" }
                 Label { text: "Colour" }
                 ComboBox {
                     id: color
@@ -61,7 +61,7 @@ Pane {
                     model: [{ text: "Server decides", color: "" }, { text: "BLACK", color: "BLACK" }, { text: "WHITE", color: "WHITE" }]
                 }
                 Label { text: "Room" }
-                TextField { id: room; objectName: "room"; text: "1" }
+                TextField { id: room; text: "1" }
             }
         }
         Label {

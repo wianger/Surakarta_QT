@@ -164,7 +164,6 @@ Item {
     Repeater {
         model: board.n
         Coordinate {
-            objectName: "column"
             text: String.fromCharCode(65 + index)
             x: board.px(index) - width / 2
             y: board.oy - board.radius * 1.4 - height
