@@ -22,7 +22,9 @@ SurakartaServer::SurakartaServer(Options options, QObject* parent)
     timer_.setSingleShot(true);
     connect(&timer_, &QTimer::timeout, this, &SurakartaServer::Timeout);
     connect(server_, &NetworkServer::receive, this, &SurakartaServer::Receive);
-    connect(server_, &NetworkServer::leave, this, &SurakartaServer::Leave);
+    // Queued: a send to a connection the peer has already reset closes it at once, inside the loops
+    // over players_ in StartGame() and EndGame(); Leave() then runs after them, not within.
+    connect(server_, &NetworkServer::leave, this, &SurakartaServer::Leave, Qt::QueuedConnection);
     connect(server_, &NetworkServer::join, this, [this](QTcpSocket* socket) {
         log_.Note("connected " + Peer(socket) + ":" + QString::number(socket->peerPort()));
         players_.append({socket, "", "", "", false});
