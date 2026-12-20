@@ -39,6 +39,22 @@ bool Adjacent(SurakartaPosition a, SurakartaPosition b, unsigned n) {
     return (corner_x && ring(a.y, b.y) == ring(b.x, a.x)) || (corner_y && ring(a.x, b.x) == ring(b.y, a.y));
 }
 
+// The captures the player to move could make.
+std::vector<SurakartaMove> Captures(const SurakartaState& s) {
+    std::vector<SurakartaMove> captures;
+    for (const auto& m : s.LegalMoves())
+        if (s.At(m.to) != PieceColor::NONE)
+            captures.push_back(m);
+    return captures;
+}
+
+// After `m`, the opponent could capture nothing.
+bool Safe(const SurakartaState& s, const SurakartaMove& m) {
+    SurakartaState after = s;
+    after.Move(m);
+    return after.Info().IsEnd() || Captures(after).empty();
+}
+
 }  // namespace
 
 class TestCore : public QObject {
@@ -209,6 +225,55 @@ class TestCore : public QObject {
         }
         QVERIFY2(longest < 80, qPrintable(QString("a move took %1 ms").arg(longest)));
         QVERIFY(wins >= 5);
+    }
+
+    // Above 6 x 6 (where the search leaves quiet moves out near the leaves): from random games,
+    // positions where a capture is free (none back), and positions where we cannot capture and
+    // some moves leave a capture to the opponent, some not. In 0.1 s the AI takes a capture in
+    // the first and leaves nothing to capture in the second, nearly always (it may see a better
+    // move, or not see far enough: 1 in 60 free captures passed up on 10 x 10, 3 in 60 on
+    // 26 x 26, as measured); it keeps to its time and plays legal moves only.
+    void agentLargeBoards() {
+        using namespace std::chrono;
+        constexpr int kEach = 8, kMissesAllowed = 2;
+        for (unsigned n : {10u, 26u}) {
+            SurakartaAgent agent(milliseconds(100));
+            std::mt19937 rng(7);
+            int free_captures = 0, escapes = 0, missed_captures = 0, missed_escapes = 0;
+            double longest = 0;
+            for (int g = 0; g < 40 && (free_captures < kEach || escapes < kEach); g++) {
+                SurakartaState s(n, 40);
+                while (!s.Info().IsEnd() && (free_captures < kEach || escapes < kEach)) {
+                    const auto captures = Captures(s);
+                    const bool free = std::any_of(captures.begin(), captures.end(), [&](const auto& c) { return Safe(s, c); });
+                    bool escape = false;
+                    if (captures.empty()) {  // threatened: some move leaves a capture, some does not
+                        const auto moves = s.LegalMoves();
+                        const auto safe = std::count_if(moves.begin(), moves.end(), [&](const auto& m) { return Safe(s, m); });
+                        escape = safe > 0 && safe < static_cast<long>(moves.size());
+                    }
+                    if ((free && free_captures < kEach) || (escape && escapes < kEach)) {
+                        const auto start = steady_clock::now();
+                        const SurakartaMove m = agent.CalculateMove(s);
+                        longest = std::max(longest, duration<double, std::milli>(steady_clock::now() - start).count());
+                        QVERIFY(IsLegalMoveReason(s.JudgeMove(m)));
+                        if (free) {
+                            missed_captures += s.At(m.to) == PieceColor::NONE;
+                            free_captures++;
+                        } else {
+                            missed_escapes += !Safe(s, m);
+                            escapes++;
+                        }
+                    }
+                    s.Move(RandomMove(s, rng));
+                }
+            }
+            QCOMPARE(free_captures, kEach);  // the positions were found
+            QCOMPARE(escapes, kEach);
+            QVERIFY2(missed_captures <= kMissesAllowed, qPrintable(QString("n=%1: %2 free captures passed up").arg(n).arg(missed_captures)));
+            QVERIFY2(missed_escapes <= kMissesAllowed, qPrintable(QString("n=%1: %2 pieces left to be captured").arg(n).arg(missed_escapes)));
+            QVERIFY2(longest < 250, qPrintable(QString("n=%1: a move took %2 ms").arg(n).arg(longest)));
+        }
     }
 };
 
