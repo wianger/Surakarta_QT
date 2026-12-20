@@ -61,6 +61,9 @@ Pane {
             objectName: "problem"
             color: "#c0392b"
             visible: text !== ""
+            wrapMode: Text.Wrap  // within the panel's width, however long
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
         }
         Button {
             objectName: "startButton"

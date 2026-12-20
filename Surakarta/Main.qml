@@ -32,6 +32,7 @@ ApplicationWindow {
     }
 
     RowLayout {
+        id: row
         anchors.fill: parent
         anchors.margins: 12
         spacing: 12
@@ -154,18 +155,33 @@ ApplicationWindow {
                         font.family: "monospace"
                         font.pixelSize: 12
                     }
+                    // New messages scroll into view only while the end is in view: scrolled back
+                    // to read, the view stays where it is.
+                    property bool follow: true
+                    property bool placing: false
+                    onContentYChanged: if (!placing) follow = contentY + height >= originY + contentHeight - 2
+                    onHeightChanged: if (follow) toEnd()  // a smaller window keeps the last line in view
+                    function toEnd() {
+                        placing = true
+                        positionViewAtEnd()
+                        placing = false
+                    }
                     Connections {
                         target: controller.messages
-                        function onRowsInserted() { messages.positionViewAtEnd() }
+                        function onRowsInserted() {
+                            if (messages.follow)
+                                messages.toEnd()
+                        }
                     }
                 }
             }
         }
     }
 
-    StartPanel {
+    StartPanel {  // over the board's place, clear of the messages
         objectName: "start"
-        anchors.centerIn: parent
+        x: Math.max(row.x, row.x + board.x + (board.width - width) / 2)
+        y: Math.max(0, row.y + board.y + (board.height - height) / 2)
         visible: controller.mode === GameController.Idle
         game: controller
     }
@@ -178,15 +194,37 @@ ApplicationWindow {
         width: 360
         modal: true
         standardButtons: Dialog.Ok
-        Label { id: resultText }
+        Label {
+            id: resultText
+            width: resultDialog.availableWidth
+            wrapMode: Text.Wrap
+        }
     }
     Dialog {
         id: noticeDialog
+        objectName: "notice"
         title: "Surakarta"
         anchors.centerIn: parent
         width: 360
         modal: true
         standardButtons: Dialog.Ok
-        Label { id: noticeText }
+        Label {
+            id: noticeText
+            objectName: "noticeText"
+            width: noticeDialog.availableWidth
+            wrapMode: Text.Wrap
+        }
+    }
+
+    // In a replay the arrow keys step through it, as Back and Next.
+    Shortcut {
+        sequence: "Left"
+        enabled: controller.mode === GameController.Replay && controller.replayStep > 0
+        onActivated: controller.replayGo(controller.replayStep - 1)
+    }
+    Shortcut {
+        sequence: "Right"
+        enabled: controller.mode === GameController.Replay && controller.replayStep < controller.replayLength
+        onActivated: controller.replayGo(controller.replayStep + 1)
     }
 }

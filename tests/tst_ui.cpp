@@ -1,12 +1,15 @@
 // The QML window itself: it loads, the start panel starts a game, the board takes clicks where
 // its squares are drawn and scales with the window.
 #include <QElapsedTimer>
+#include <QFont>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QStringListModel>
 #include <QTest>
 #include <QtQml/QQmlExtensionPlugin>
+#include <algorithm>
 #include "gamecontroller.h"
 
 Q_IMPORT_QML_PLUGIN(SurakartaPlugin)
@@ -58,6 +61,21 @@ class TestUi : public QObject {
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     }
 
+    // At the smallest window the start panel stays over the board's place, clear of the messages.
+    void startPanelBesideMessages() {
+        const QSize before = window_->size();
+        window_->resize(window_->minimumSize());
+        QTRY_COMPARE(window_->size(), window_->minimumSize());
+        QTRY_VERIFY(window_->contentItem()->width() == window_->minimumWidth());
+        QQuickItem *panel = Item("start"), *messages = Item("messages");
+        const QRectF p = panel->mapRectToScene(QRectF(0, 0, panel->width(), panel->height()));
+        const QRectF m = messages->mapRectToScene(QRectF(0, 0, messages->width(), messages->height()));
+        QVERIFY2(p.right() < m.left(), qPrintable(QString("panel %1..%2, messages from %3").arg(p.left()).arg(p.right()).arg(m.left())));
+        QVERIFY(p.left() >= 0 && p.bottom() <= window_->height());
+        window_->resize(before);
+        QTRY_COMPARE(window_->size(), before);
+    }
+
     void startAndPlay() {
         QVERIFY(Item("start")->isVisible());
         ClickItem("startButton");  // a local game with the defaults
@@ -96,6 +114,12 @@ class TestUi : public QObject {
             const QRectF r = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
             QVERIFY2(r.right() <= window_->width() && r.bottom() <= window_->height(), name);
         }
+        QTest::keyClick(window_, Qt::Key_Right);  // the arrow keys step as Next and Back do
+        QCOMPARE(game_->replayStep(), 1);
+        QTest::keyClick(window_, Qt::Key_Left);
+        QCOMPARE(game_->replayStep(), 0);
+        QTest::keyClick(window_, Qt::Key_Left);  // nothing before the first move
+        QCOMPARE(game_->replayStep(), 0);
         ClickItem("next");
         QCOMPARE(game_->replayStep(), 1);
         QVERIFY(Item("board")->property("animating").toBool());
@@ -166,6 +190,75 @@ class TestUi : public QObject {
         QVERIFY(t.elapsed() >= 300);  // a step's animation takes at least 350 ms
         QTest::keyClick(window_, Qt::Key_Escape);
         game_->leave();
+    }
+
+    // A long notice wraps inside its dialog instead of running out of it.
+    void noticeWraps() {
+        QObject* dialog = window_->findChild<QObject*>("notice");
+        QVERIFY(dialog);
+        emit game_->notice(QString("word ").repeated(60));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QQuickItem* text = Item("noticeText");
+        QVERIFY(text->width() <= dialog->property("availableWidth").toReal());
+        QVERIFY(text->property("lineCount").toInt() > 1);
+        QTest::keyClick(window_, Qt::Key_Escape);
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+    }
+
+    // New messages scroll into view while the end is in view; scrolled back, the view stays put.
+    void messagesStayScrolledBack() {
+        auto* model = qobject_cast<QStringListModel*>(game_->messageModel());
+        QVERIFY(model);
+        QQuickItem* view = Item("messages");
+        const auto add = [&](int count) {
+            for (int k = 0; k < count; k++) {
+                const int row = model->rowCount();
+                model->insertRows(row, 1);
+                model->setData(model->index(row), QString("line %1").arg(row));
+            }
+        };
+        add(80);
+        QTRY_VERIFY(view->property("atYEnd").toBool());
+        QMetaObject::invokeMethod(view, "positionViewAtBeginning");
+        QTRY_VERIFY(view->property("atYBeginning").toBool());
+        const qreal top = view->property("contentY").toReal();
+        add(5);
+        QTest::qWait(50);
+        QCOMPARE(view->property("contentY").toReal(), top);
+        QMetaObject::invokeMethod(view, "positionViewAtEnd");  // back at the end: following again
+        add(5);
+        QTRY_VERIFY(view->property("atYEnd").toBool());
+        QCOMPARE(view->property("count").toInt(), model->rowCount());
+        const QSize before = window_->size();  // following, a smaller window keeps the end in view
+        window_->resize(window_->minimumSize());
+        QTRY_VERIFY(window_->contentItem()->height() == window_->minimumHeight());
+        QTRY_VERIFY(view->property("atYEnd").toBool());
+        window_->resize(before);
+        QTRY_COMPARE(window_->size(), before);
+    }
+
+    // The coordinates stay legible on the largest board in the smallest window: never under 9 px,
+    // and spaced out where they would not fit side by side.
+    void coordinatesLegible() {
+        const QSize before = window_->size();
+        window_->resize(window_->minimumSize());
+        QTRY_VERIFY(window_->contentItem()->width() == window_->minimumWidth());
+        game_->startLocal(26, 30, 40);
+        QQuickItem* board = Item("board");
+        QList<QQuickItem*> rows;
+        for (QQuickItem* label : board->childItems())
+            if (label->objectName() == "row" && label->isVisible())
+                rows << label;
+        QVERIFY(rows.size() >= 13);
+        std::sort(rows.begin(), rows.end(), [](QQuickItem* a, QQuickItem* b) { return a->y() < b->y(); });
+        for (qsizetype k = 0; k < rows.size(); k++) {
+            QVERIFY(rows[k]->property("font").value<QFont>().pixelSize() >= 9);
+            if (k > 0)
+                QVERIFY(rows[k]->y() >= rows[k - 1]->y() + rows[k - 1]->height());  // no two overlap
+        }
+        game_->leave();
+        window_->resize(before);
+        QTRY_COMPARE(window_->size(), before);
     }
 
     void scales() {

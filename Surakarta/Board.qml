@@ -15,6 +15,8 @@ Item {
     readonly property real ox: (width - side) / 2 + gap
     readonly property real oy: (height - side) / 2 + gap
     readonly property real radius: unit * 0.38
+    readonly property color paper: "#efe6d2"           // the board's own colours, whatever the theme
+    readonly property int labelStep: Math.ceil(13 / unit)  // every label while they fit, else fewer
     // Read once for all squares when the game changes, not once per square.
     readonly property var cells: game.cells
     readonly property var targets: game.targets
@@ -102,6 +104,14 @@ Item {
         }
     }
 
+    Rectangle {  // the board itself, under its arcs
+        x: (board.width - board.side) / 2 - 4
+        y: (board.height - board.side) / 2 - 4
+        width: board.side + 8
+        height: board.side + 8
+        radius: 8
+        color: board.paper
+    }
     Canvas {
         id: lines
         anchors.fill: parent
@@ -137,25 +147,34 @@ Item {
         }
     }
 
-    // Coordinates as in the protocol: letters for x, numbers for y from Black's side.
+    // Coordinates as in the protocol: letters for x, numbers for y from Black's side; legible on
+    // every size, on a patch of the board's colour so that the arcs do not run through them.
+    component Coordinate: Text {
+        required property int index
+        visible: index % board.labelStep === 0
+        font.pixelSize: Math.max(9, board.unit * 0.22)
+        color: "#555555"
+        Rectangle {
+            z: -1
+            anchors.fill: parent
+            anchors.margins: -1
+            color: board.paper
+        }
+    }
     Repeater {
         model: board.n
-        Text {
-            required property int index
+        Coordinate {
+            objectName: "column"
             text: String.fromCharCode(65 + index)
-            font.pixelSize: board.unit * 0.22
-            color: "#666666"
             x: board.px(index) - width / 2
             y: board.oy - board.radius * 1.4 - height
         }
     }
     Repeater {
         model: board.n
-        Text {
-            required property int index
+        Coordinate {
+            objectName: "row"
             text: index + 1
-            font.pixelSize: board.unit * 0.22
-            color: "#666666"
             x: board.ox - board.radius * 1.4 - width
             y: board.py(index) - height / 2
         }
