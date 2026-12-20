@@ -17,6 +17,20 @@ constexpr int kNullReduction = 2;      // a null move is searched this much shal
 constexpr std::size_t kFullMoves = 3;  // moves searched to full depth before reductions start
 constexpr int kPlainMoves = 4;         // per depth left, plain quiet moves tried near the leaves
 
+// A won or lost score counts the plies from the root; the table keeps it from the position
+// stored, so that it holds wherever the position is met again.
+bool IsMate(int score) {
+    return score >= kWin - kMaxPly || score <= -kWin + kMaxPly;
+}
+int ToTable(int score, int ply) {
+    return !IsMate(score) ? score : score > 0 ? score + ply
+                                              : score - ply;
+}
+int FromTable(int score, int ply) {
+    return !IsMate(score) ? score : score > 0 ? score - ply
+                                              : score + ply;
+}
+
 // The seed of the AI's choice among equal moves: CUSTOM_SEED when set (the course's way to replay
 // a game), otherwise random.
 unsigned int Seed() {
@@ -254,9 +268,10 @@ int SurakartaAgent::Search(Cells& cells, std::uint64_t key, PieceColor color, in
     const bool hit = slot.key == slot_key;
     const Step table_move = slot.best;  // copied: the searches below may reuse the slot
     if (hit && slot.depth >= depth) {
-        if (slot.bound == Entry::EXACT || (slot.bound == Entry::LOWER && slot.score >= beta) ||
-            (slot.bound == Entry::UPPER && slot.score <= alpha))
-            return slot.score;
+        const int score = FromTable(slot.score, ply);
+        if (slot.bound == Entry::EXACT || (slot.bound == Entry::LOWER && score >= beta) ||
+            (slot.bound == Entry::UPPER && score <= alpha))
+            return score;
     }
 
     std::vector<Step> moves = Moves(cells, color);
@@ -320,7 +335,7 @@ int SurakartaAgent::Search(Cells& cells, std::uint64_t key, PieceColor color, in
         }
     }
     Entry& store = table_[slot_key % kTableSize];
-    store = {slot_key, best, depth,
+    store = {slot_key, ToTable(best, ply), depth,
              best <= original_alpha ? Entry::UPPER : best >= beta ? Entry::LOWER
                                                                   : Entry::EXACT,
              best_move};
@@ -333,6 +348,8 @@ SurakartaMove SurakartaAgent::CalculateMove(const SurakartaState& state) {
     const PieceColor me = state.Info().current_player_;
     if (n != n_)
         Prepare(n);
+    if (state.MaxNoCaptureRound() != max_quiet_)  // the scores stored were for another limit
+        std::fill(table_.begin(), table_.end(), Entry{});
     max_quiet_ = state.MaxNoCaptureRound();
     if (quiet_keys_.size() != max_quiet_ + 2) {  // 0 .. max_quiet_ + 1
         std::mt19937_64 random(1234567);
@@ -390,8 +407,10 @@ SurakartaMove SurakartaAgent::CalculateMove(const SurakartaState& state) {
                 alpha = std::max(alpha, score);
             }
             choice = best_move;
-            if (best >= kWin - 64 || best <= -kWin + 64)
-                break;  // the result is decided
+            // A win found is kept. A loss is final up to 6 x 6 only: above, quiet moves were left
+            // out near the leaves, and a defence may be among them, so search on.
+            if (best >= kWin - kMaxPly || (best <= -kWin + kMaxPly && n <= kMobilityMaxBoard))
+                break;
         }
     } catch (const Timeout&) {  // NOLINT(bugprone-empty-catch): running out of time is how the search stops
         // keep the choice of the last depth searched in full
