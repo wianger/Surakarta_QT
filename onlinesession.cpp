@@ -26,6 +26,7 @@ void OnlineSession::Connect(const QString& host, quint16 port, const QString& na
     color_ = color;
     room_ = room;
     leaving_ = false;
+    side_ = SurakartaPlayer::NONE;  // the server says, at READY_OP; until then not the last game's
     log_.Note("connecting to " + host + ":" + QString::number(port) + " as " + (color.isEmpty() ? "any color" : color));
     socket_->hello(host, port);
 }

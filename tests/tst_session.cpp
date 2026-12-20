@@ -254,6 +254,16 @@ class TestSession : public QObject {
         QVERIFY(failed.wait(10000));  // Windows retries a refused connection for about 2 s
     }
 
+    // A new connection has no side until the server gives one: not the last game's.
+    void sideForgottenOnConnect() {
+        Start();
+        QCOMPARE(black_->Side(), PieceColor::BLACK);
+        black_->Leave();
+        black_->Connect("127.0.0.1", server_->Port(), "A", "");
+        QCOMPARE(black_->Side(), PieceColor::NONE);
+        black_->Leave();
+    }
+
     void leaveIsQuiet() {
         Start();
         QSignalSpy failed(black_.get(), &OnlineSession::failed);

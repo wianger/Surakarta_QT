@@ -19,6 +19,8 @@ Pane {
         spacing: 10
         TabBar {
             id: tabs
+            objectName: "tabs"
+            onCurrentIndexChanged: problem.text = ""  // that tab's problem, not this one's
             Layout.fillWidth: true
             TabButton { text: "Local game" }
             TabButton { text: "Online game" }
@@ -51,7 +53,13 @@ Pane {
                 Label { text: "User name" }
                 TextField { id: name; objectName: "name"; text: "Team_7" }
                 Label { text: "Colour" }
-                ComboBox { id: color; objectName: "color"; model: ["", "BLACK", "WHITE"]; displayText: currentText === "" ? "Server decides" : currentText }
+                ComboBox {
+                    id: color
+                    objectName: "color"
+                    textRole: "text"
+                    valueRole: "color"
+                    model: [{ text: "Server decides", color: "" }, { text: "BLACK", color: "BLACK" }, { text: "WHITE", color: "WHITE" }]
+                }
                 Label { text: "Room" }
                 TextField { id: room; objectName: "room"; text: "1" }
             }
@@ -71,7 +79,7 @@ Pane {
             Layout.alignment: Qt.AlignRight
             onClicked: problem.text = tabs.currentIndex === 0
                        ? panel.game.startLocal(size.value, seconds.value, rounds.value, opponent.currentValue)
-                       : panel.game.startOnline(host.text, parseInt(port.text) || 0, name.text, color.currentText, room.text)
+                       : panel.game.startOnline(host.text, parseInt(port.text) || 0, name.text, color.currentValue, room.text)
         }
     }
 }

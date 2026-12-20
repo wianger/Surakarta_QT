@@ -335,6 +335,32 @@ class TestUi : public QObject {
         game_->leave();
     }
 
+    // Play again while the settlement waits for the last move's animation: it opens, not lost.
+    void resultBeforePlayAgain() {
+        game_->startLocal(6, 30, 1);  // the first move ends the game
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));
+        QVERIFY(Item("board")->property("animating").toBool());
+        ClickItem("again");
+        QVERIFY(game_->playing());  // the next game
+        CloseResult();
+        game_->leave();
+    }
+
+    // The start panel: the colour list names its first choice; a problem goes with its tab.
+    void startPanelDetails() {
+        QQuickItem* color = Item("color");
+        QString first;
+        QVERIFY(QMetaObject::invokeMethod(color, "textAt", Q_RETURN_ARG(QString, first), Q_ARG(int, 0)));
+        QCOMPARE(first, QString("Server decides"));
+        QCOMPARE(color->property("currentValue").toString(), QString());  // and asks for no colour
+        QQuickItem *tabs = Item("tabs"), *problem = Item("problem");
+        tabs->setProperty("currentIndex", 1);
+        problem->setProperty("text", "Bad user name");
+        tabs->setProperty("currentIndex", 0);
+        QCOMPARE(problem->property("text").toString(), QString());
+    }
+
     void scales() {
         game_->startLocal(6, 30, 40);
         const qreal before = Item("board")->property("unit").toReal();

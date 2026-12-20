@@ -15,6 +15,14 @@ ApplicationWindow {
     visible: true
     title: "Surakarta"
     property bool resultPending: false
+    // The settlement waiting for the last move's animation, now: before a new game or a replay
+    // takes the board, so that it is not lost with the animation.
+    function settle() {
+        if (resultPending) {
+            resultPending = false
+            resultDialog.open()
+        }
+    }
 
     GameController {
         id: controller
@@ -91,7 +99,10 @@ ApplicationWindow {
                     objectName: "again"
                     text: "Play again"
                     enabled: !controller.playing && controller.result !== ""
-                    onClicked: controller.playAgain()
+                    onClicked: {
+                        window.settle()
+                        controller.playAgain()
+                    }
                 }
             }
             RowLayout {
@@ -100,10 +111,7 @@ ApplicationWindow {
                     text: "Replay"
                     enabled: !controller.playing && controller.mode !== GameController.Replay
                     onClicked: {
-                        if (window.resultPending) {  // the settlement first, not lost with the animation
-                            window.resultPending = false
-                            resultDialog.open()
-                        }
+                        window.settle()
                         controller.startReplay()
                     }
                 }
