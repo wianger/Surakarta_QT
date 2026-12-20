@@ -2,9 +2,11 @@
 // Client_Team_7, each in its own folder; the three records must be the same, and every program
 // must exit by itself.
 #include <QDir>
+#include <QElapsedTimer>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -29,7 +31,19 @@ class TestPrograms : public QObject {
             }
             server.start(SERVER_EXE, {port});
             QVERIFY(server.waitForStarted());
-            QTest::qWait(300);  // listening
+            // Listening: try the port until it answers (a slow start, a virus scan of a new
+            // program), rather than waiting a fixed time. The server sees a client come and go.
+            bool listening = false;
+            QElapsedTimer waited;
+            waited.start();
+            while (!listening && waited.elapsed() < 10000) {
+                QTcpSocket knock;
+                knock.connectToHost(QHostAddress::LocalHost, port.toUShort());
+                listening = knock.waitForConnected(200);
+                if (!listening)
+                    QTest::qWait(100);
+            }
+            QVERIFY2(listening, "the server did not listen");
             black.start(CLIENT_EXE, {"127.0.0.1", port, "BLACK"});
             white.start(CLIENT_EXE, {"127.0.0.1", port, "WHITE"});
             for (QProcess* p : {&black, &white, &server}) {
