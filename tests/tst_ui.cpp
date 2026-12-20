@@ -107,7 +107,8 @@ class TestUi : public QObject {
         game_->leave();
     }
 
-    // A move played while another is animated waits for it: shown in turn, never cut short.
+    // A move played while another is animated waits for it: shown in turn, never cut short, twice
+    // as fast; until it is shown the board takes no clicks.
     void movesQueue() {
         game_->startLocal(6, 30, 40);
         QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
@@ -122,9 +123,13 @@ class TestUi : public QObject {
         const QVariantMap waiting = board->property("waiting").toMap();  // A5-A4 not shown yet
         QCOMPARE(waiting.value(QString::number(4 * 6)).toInt(), int(PieceColor::WHITE));
         QCOMPARE(waiting.value(QString::number(3 * 6)).toInt(), -1);
-        QTRY_COMPARE(board->property("movingTo").toInt(), 3 * 6 + 0);  // then A4's turn
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(1, 1));  // Black's turn, but not shown yet
+        QCOMPARE(game_->selected(), -1);
+        QTRY_COMPARE(board->property("movingTo").toInt(), 3 * 6 + 0);  // then A4's turn, faster
         QCOMPARE(board->property("movingPiece").toInt(), int(PieceColor::WHITE));
         QVERIFY(board->property("queue").toList().isEmpty());
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(1, 1));  // shown now: B2 can be chosen
+        QCOMPARE(game_->selected(), 1 * 6 + 1);
         QTRY_VERIFY(!board->property("animating").toBool());
         game_->leave();
     }

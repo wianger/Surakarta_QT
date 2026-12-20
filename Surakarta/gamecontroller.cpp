@@ -276,8 +276,12 @@ void GameController::Show(const SurakartaMove& move, int captured, const Surakar
     qreal length = 0;
     const QVariantList route = Route(before, move, length);
     // About 0.13 s a square at an even speed; short steps still visible, long captures not slow.
-    const int duration = std::clamp(static_cast<int>(300 + 130 * length), 350, 1600);
-    shown_at_ = std::max(shown_at_, std::chrono::steady_clock::now()) + std::chrono::milliseconds(duration);
+    // A move that waits for another's animation goes twice as fast, so that the board catches up.
+    const auto now = std::chrono::steady_clock::now();
+    int duration = std::clamp(static_cast<int>(300 + 130 * length), 350, 1600);
+    if (shown_at_ > now)
+        duration = std::max(200, duration / 2);
+    shown_at_ = std::max(shown_at_, now) + std::chrono::milliseconds(duration);
     emit moved(Index(move.to, before.Size()), route, captured, duration, static_cast<int>(before.At(move.from)));
 }
 

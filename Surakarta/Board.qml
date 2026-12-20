@@ -197,6 +197,7 @@ Item {
             }
             MouseArea {
                 anchors.fill: parent
+                enabled: board.queue.length === 0  // not while a move waits: the board shows an earlier position
                 onClicked: board.game.clickSquare(square.sx, square.sy)
             }
         }

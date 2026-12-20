@@ -107,9 +107,10 @@ class TestController : public QObject {
                 QVERIFY(p.x() >= 0 && p.y() >= 0 && p.x() <= 5 && p.y() <= 5);  // never off the board
             }
             QVERIFY(route.size() == 2);
-            QVERIFY(call[3].toInt() >= 350);  // a step is still seen
         }
-        const int step_ms = moved[0][3].toInt();
+        QVERIFY(moved[0][3].toInt() >= 350);  // a step is still seen
+        // The second came during the first's animation: it waits, twice as fast (0.2 s at least).
+        QVERIFY(moved[1][3].toInt() >= 200 && moved[1][3].toInt() < 350);  // below any step's own
         std::mt19937 rng(9);
         bool arc = false;  // play on until a capture leaves the board on its way
         for (int i = 0; i < 300 && !arc && g.playing(); i++) {
@@ -121,8 +122,10 @@ class TestController : public QObject {
                 const QPointF p = point.toPointF();
                 arc = arc || p.x() < 0 || p.y() < 0 || p.x() > 5 || p.y() > 5;
             }
-            if (arc)  // a longer route takes longer, within 1.6 s
-                QVERIFY(moved[0][3].toInt() > step_ms && moved[0][3].toInt() <= 1600);
+            // A capture's route is longer than a step's: it takes longer, within 1.6 s (twice as fast
+            // when it waits, still longer than a step's 0.43 s: a 3/4 circle is 4.7 squares).
+            if (arc)
+                QVERIFY(moved[0][3].toInt() > 450 && moved[0][3].toInt() <= 1600);
         }
         QVERIFY(arc);
     }
