@@ -95,7 +95,7 @@ class TestServer : public QObject {
     void illegalAndOutOfTurn() {
         {
             auto [a, b] = Game();
-            a->Send(OPCODE::MOVE_OP, "A2", "A4");  // not a neighbour
+            a->Send(OPCODE::MOVE_OP, "A02", "A4");  // not a neighbour (A02 is A2)
             NetworkData d = b->Next();
             QCOMPARE(d.op, OPCODE::MOVE_OP);
             QCOMPARE(d.data3, QString("998244353"));  // END_OP follows
@@ -104,7 +104,7 @@ class TestServer : public QObject {
             QCOMPARE(d.data1 + " " + d.data2 + " " + d.data3,
                      N(SurakartaIllegalMoveReason::ILLIGAL_NON_CAPTURE_MOVE) + " " + N(SurakartaEndReason::ILLIGAL_MOVE) + " 1");
             QCOMPARE(a->Next().op, OPCODE::END_OP);
-            QCOMPARE(Record(), QString("A2-A4 I#"));
+            QCOMPARE(Record(), QString("A2-A4 I#"));  // squares in the standard form
         }
         {
             auto [a, b] = Game();
@@ -119,6 +119,7 @@ class TestServer : public QObject {
             a->Send(OPCODE::MOVE_OP, "", "Z99");  // garbage: off the board, not a crash
             b->Next();
             QCOMPARE(b->Next().data1, N(SurakartaIllegalMoveReason::OUT_OF_BOARD));
+            QCOMPARE(Record(), QString("?-Z99 I#"));  // "" is no square; Z99 one, if far off
         }
     }
 

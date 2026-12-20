@@ -465,10 +465,14 @@ bool GameController::startReplay() {
         return false;
     }
     // A record does not say its board's size: the last game's here if the moves fit on it (most
-    // likely its own record), otherwise the smallest even size they fit on, 6 at least.
+    // likely its own record), otherwise the smallest even size they fit on, 6 at least. Squares
+    // beyond 26 x 26 (an opponent's illegal move, recorded as sent) are left out: that move is
+    // replayed as illegal, not as a board too big to make.
     unsigned int needed = 0;
     for (const SurakartaMove& m : moves)
-        needed = std::max({needed, m.from.x + 1, m.from.y + 1, m.to.x + 1, m.to.y + 1});
+        for (const SurakartaPosition& p : {m.from, m.to})
+            if (p.x < 26 && p.y < 26)
+                needed = std::max({needed, p.x + 1, p.y + 1});
     unsigned int n = std::max(kDefaultBoardSize, needed + needed % 2);
     if (state_ && state_->Size() >= needed)
         n = state_->Size();

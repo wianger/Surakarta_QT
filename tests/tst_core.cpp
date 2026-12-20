@@ -193,6 +193,9 @@ class TestCore : public QObject {
         QCOMPARE(PositionToString({0, 0}), QString("A1"));
         QCOMPARE(PositionToString({5, 5}), QString("F6"));
         QCOMPARE(PositionToString({9, 9}), QString("J10"));
+        QCOMPARE(PositionToString({25, 25}), QString("Z26"));
+        QCOMPARE(StringToPosition("Z26"), SurakartaPosition(25, 25));
+        QCOMPARE(StringToPosition("A01"), SurakartaPosition(0, 0));       // recorded as A1 (GameRecord)
         for (const char* bad : {"", "A", "1A", "A0", "a1", "A1x", "-1"})  // all off the board
             QVERIFY(StringToPosition(bad).x > 100);
         QCOMPARE(EndReasonLetter(SurakartaEndReason::CHECKMATE), 'C');

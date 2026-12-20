@@ -11,10 +11,19 @@ bool GameRecord::Start() {
     return file_.open(QIODevice::WriteOnly | QIODevice::Truncate);
 }
 
+namespace {
+
+QString Square(const QString& text) {
+    const SurakartaPosition p = StringToPosition(text);
+    return p.x < 26 ? PositionToString(p) : QString("?");  // off the board, if far, still a square
+}
+
+}  // namespace
+
 void GameRecord::Add(const QString& from, const QString& to) {
     if (!file_.isOpen())
         return;
-    file_.write((from + "-" + to + " ").toUtf8());
+    file_.write((Square(from) + "-" + Square(to) + " ").toUtf8());
     file_.flush();
 }
 

@@ -16,6 +16,8 @@ class GameRecord {
     QString FileName() const { return file_.fileName(); }
     /// Empties the file for a new game; false if it cannot be written.
     bool Start();
+    /// A move as sent: squares in the standard form ("A01" as A1), "?" for one that is not a
+    /// square at all (a space or "-" in it would break the record).
     void Add(const QString& from, const QString& to);
     /// Ends the record and closes it; nothing happens if no game is being recorded.
     void Finish(SurakartaEndReason reason);

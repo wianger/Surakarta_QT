@@ -233,6 +233,20 @@ class TestController : public QObject {
         QCOMPARE(limit.State()->At({1, 3}), PieceColor::WHITE);  // B4
         QCOMPARE(limit.State()->At({1, 2}), PieceColor::BLACK);  // B3
 
+        // An opponent's move far off the board, recorded as sent: replayed as an illegal move on
+        // the board the others fit on, not a board too big to make.
+        {
+            QFile far(dir_.filePath("record/client/Team_7.txt"));
+            QVERIFY(far.open(QIODevice::WriteOnly));
+            far.write("A2-A3 A1-A99999 I#");
+        }
+        GameController faraway(dir_.path(), nullptr);
+        QVERIFY(faraway.startReplay());
+        QCOMPARE(faraway.boardSize(), 6);
+        faraway.replayGo(2);
+        QCOMPARE(faraway.replayStep(), 2);
+        QCOMPARE(faraway.State()->At({0, 2}), PieceColor::BLACK);
+
         // An illegal last move (the AI's when it had none) is shown without an animation.
         QFile record(dir_.filePath("record/client/Team_7.txt"));
         QVERIFY(record.open(QIODevice::WriteOnly));
