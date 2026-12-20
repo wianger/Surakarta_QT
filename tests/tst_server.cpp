@@ -38,6 +38,11 @@ struct Client {
     void Ready(const QString& name, const QString& color) { Send(OPCODE::READY_OP, name, color, "1"); }
 };
 
+QString Read(const QString& path) {
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+}
+
 QString Record() {
     QFile f("record/server/Team_7.txt");
     return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
@@ -121,6 +126,19 @@ class TestServer : public QObject {
             QCOMPARE(b->Next().data1, N(SurakartaIllegalMoveReason::OUT_OF_BOARD));
             QCOMPARE(Record(), QString("?-Z99 I#"));  // "" is no square; Z99 one, if far off
         }
+    }
+
+    // The log names a client that left by its address, read when it came (it is gone after).
+    void leaveLogged() {
+        const auto lines = [] { return Read("log/server/Team_7.log").count("disconnected"); };
+        const auto before = lines();  // the log is appended to
+        {
+            Client a(port_);
+        }
+        QTRY_COMPARE(lines(), before + 1);
+        const QString log = Read("log/server/Team_7.log");
+        const QString last = log.mid(log.lastIndexOf("disconnected"));
+        QVERIFY2(last.startsWith("disconnected 127.0.0.1"), qPrintable(last.left(60)));
     }
 
     void resignTimeoutLeave() {

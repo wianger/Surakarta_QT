@@ -27,7 +27,7 @@ SurakartaServer::SurakartaServer(Options options, QObject* parent)
     connect(server_, &NetworkServer::leave, this, &SurakartaServer::Leave, Qt::QueuedConnection);
     connect(server_, &NetworkServer::join, this, [this](QTcpSocket* socket) {
         log_.Note("connected " + Peer(socket) + ":" + QString::number(socket->peerPort()));
-        players_.append({socket, "", "", "", false});
+        players_.append({socket, Peer(socket), "", "", "", false});
     });
     connect(server_, &NetworkServer::parseError, this, [this](const InvalidMessage& message) {
         log_.Note("unreadable message: " + QString::fromUtf8(message.messageReceived()));
@@ -202,8 +202,9 @@ void SurakartaServer::EndGame(const QString& move_reason) {
 }
 
 void SurakartaServer::Leave(QTcpSocket* socket) {
-    log_.Note("disconnected " + Peer(socket));
-    if (Player* player = Find(socket)) {
+    Player* player = Find(socket);
+    log_.Note("disconnected " + (player ? player->address : Peer(socket)));
+    if (player) {
         // Leaving during a game counts as resigning, whoever's turn it is.
         if (state_ && player->ready) {
             state_->End(SurakartaEndReason::RESIGN, ReverseColor(ColorOf(*player)));

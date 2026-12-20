@@ -34,6 +34,7 @@ class SurakartaServer : public QObject {
    private:
     struct Player {
         QTcpSocket* socket;
+        QString address;  // read when it came: by the time Leave() runs the socket has forgotten it
         QString name;
         QString color;  // "BLACK", "WHITE" or "" until the game starts
         QString room;

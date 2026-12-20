@@ -296,8 +296,11 @@ class TestController : public QObject {
         g.clickSquare(0, 1);  // clicks are off while the AI plays
         QCOMPARE(g.selected(), -1);
         g.setAi(false);
+        QVERIFY(g.thinking());  // its search runs on, but the board is ours again at once
+        Click(g, SurakartaMove({0, 1}, {0, 2}, PieceColor::BLACK));
+        QCOMPARE(g.State()->Info().num_round_, 2u);
         QTRY_VERIFY(!g.thinking());
-        QCOMPARE(g.State()->Info().num_round_, 1u);  // the late move was dropped
+        QCOMPARE(g.State()->Info().num_round_, 2u);  // the late move was dropped
 
         // "AI play" ends with its game: after "New game", a game between two players is theirs.
         g.startLocal(6, 30, 40);
