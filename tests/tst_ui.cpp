@@ -102,6 +102,28 @@ class TestUi : public QObject {
         game_->leave();
     }
 
+    // A move played while another is animated waits for it: shown in turn, never cut short.
+    void movesQueue() {
+        game_->startLocal(6, 30, 40);
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 1));
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 2));  // A2-A3
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 4));
+        QTest::mouseClick(window_, Qt::LeftButton, {}, Square(0, 3));  // A5-A4, during A2-A3's animation
+        QCOMPARE(game_->State()->Info().num_round_, 3u);
+        QQuickItem* board = Item("board");
+        QCOMPARE(board->property("queue").toList().size(), 1);
+        QCOMPARE(board->property("movingTo").toInt(), 2 * 6 + 0);  // still A3
+        QCOMPARE(board->property("movingPiece").toInt(), int(PieceColor::BLACK));
+        const QVariantMap waiting = board->property("waiting").toMap();  // A5-A4 not shown yet
+        QCOMPARE(waiting.value(QString::number(4 * 6)).toInt(), int(PieceColor::WHITE));
+        QCOMPARE(waiting.value(QString::number(3 * 6)).toInt(), -1);
+        QTRY_COMPARE(board->property("movingTo").toInt(), 3 * 6 + 0);  // then A4's turn
+        QCOMPARE(board->property("movingPiece").toInt(), int(PieceColor::WHITE));
+        QVERIFY(board->property("queue").toList().isEmpty());
+        QTRY_VERIFY(!board->property("animating").toBool());
+        game_->leave();
+    }
+
     // A game that ended during its last move's animation, then left: its settlement does not open
     // later over the start panel or the next game.
     void resultDroppedWithTheGame() {

@@ -7,6 +7,7 @@
 #include <QStringListModel>
 #include <QTimer>
 #include <QVariantList>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include "gamerecord.h"
@@ -105,8 +106,9 @@ class GameController : public QObject {
     void clockChanged();
     /// A legal move was played: QML animates it along `route` (square coordinates, x then y) at
     /// an even speed for `duration` ms, showing `captured` (a colour, or -1) on the target square
-    /// until the piece arrives.
-    void moved(int to, const QVariantList& route, int captured, int duration);
+    /// until the piece, of colour `piece`, arrives. A move played during another's animation
+    /// waits for it.
+    void moved(int to, const QVariantList& route, int captured, int duration, int piece);
     /// The board changed with no move to animate (a new game, leaving, a jump in the replay): QML
     /// stops any animation, and drops a settlement still waiting for one.
     void cleared();
@@ -127,6 +129,7 @@ class GameController : public QObject {
     void Tick();
     void Think();
     void Note(const QString& text);
+    void Clear();  // the board changed with no move to animate: cleared(), no animation pending
     /// The route's points, and its length in squares.
     QVariantList Route(const SurakartaState& before, const SurakartaMove& move, qreal& length) const;
 
@@ -139,8 +142,9 @@ class GameController : public QObject {
     SurakartaPlayer ai_side_ = SurakartaPlayer::NONE;  // locally, the side the AI plays (NONE: two players)
     int think_ms_ = -1;                                // -1: the default for the mode
     bool game_flipped_ = false;                        // the last game's view, kept for its replay
-    int animation_ms_ = 0;                             // of the last move shown: locally the countdown starts after it
-    quint64 game_id_ = 0;                              // changes with every game, so a late search result is dropped
+    // When the moves played so far will have been animated: locally a move's countdown starts then.
+    std::chrono::steady_clock::time_point shown_at_;
+    quint64 game_id_ = 0;  // changes with every game, so a late search result is dropped
     QString result_;
     QStringListModel messages_;
     std::vector<SurakartaMove> replay_;

@@ -19,12 +19,17 @@ Item {
     readonly property var cells: game.cells
     readonly property var targets: game.targets
 
-    // The move being animated: the piece travels along `route` (square units) to square `movingTo`,
-    // while `capturedColor` (or -1) stays on that square until it arrives.
+    // The move being animated: a piece of colour `movingPiece` travels along `route` (square units)
+    // to square `movingTo`, while `capturedColor` (or -1) stays on that square until it arrives.
     property var route: []
     property int movingTo: -1
+    property int movingPiece: -1
     property int capturedColor: -1
     property real progress: 1
+    // Moves played during the animation, in order, each shown once the one before has arrived;
+    // until then the board shows their squares as before them (`waiting`: square -> colour or -1).
+    property var queue: []
+    property var waiting: ({})
     readonly property bool animating: travel.running
     /// The move being animated has arrived.
     signal settled()
@@ -43,19 +48,38 @@ Item {
         return Qt.point(px(a.x + (b.x - a.x) * r), py(a.y + (b.y - a.y) * r))
     }
 
+    function show(m) {
+        route = m.route
+        movingTo = m.to
+        movingPiece = m.piece
+        capturedColor = m.captured
+        travel.duration = m.duration
+        progress = 0
+        travel.start()
+    }
+    function wait(list) {
+        queue = list
+        const w = {}
+        for (let k = list.length - 1; k >= 0; k--) {  // the earliest move's squares last: as before it
+            w[list[k].to] = list[k].captured
+            w[list[k].from] = list[k].piece
+        }
+        waiting = w
+    }
+
     Connections {
         target: board.game
-        function onMoved(to, route, captured, duration) {
-            travel.stop()
-            board.route = route
-            board.movingTo = to
-            board.capturedColor = captured
-            travel.duration = duration
-            board.progress = 0
-            travel.start()
+        function onMoved(to, route, captured, duration, piece) {
+            const m = { to: to, route: route, captured: captured, duration: duration, piece: piece,
+                        from: Math.round(route[0].y) * board.n + Math.round(route[0].x) }
+            if (travel.running)
+                board.wait(board.queue.concat([m]))
+            else
+                board.show(m)
         }
         function onCleared() {
             travel.stop()
+            board.wait([])
             board.movingTo = -1
             board.progress = 1
         }
@@ -67,6 +91,12 @@ Item {
         to: 1
         easing.type: Easing.Linear  // an even speed: the route's points are evenly spaced
         onFinished: {
+            if (board.queue.length > 0) {
+                const next = board.queue[0]
+                board.wait(board.queue.slice(1))
+                board.show(next)
+                return
+            }
             board.movingTo = -1
             board.settled()
         }
@@ -149,7 +179,8 @@ Item {
             Rectangle {  // a piece, or what a moving piece is about to capture
                 anchors.fill: parent
                 radius: width / 2
-                readonly property int shown: square.moving ? board.capturedColor : square.color
+                readonly property int shown: square.moving ? board.capturedColor
+                                           : board.waiting[square.index] !== undefined ? board.waiting[square.index] : square.color
                 visible: shown === 0 || shown === 1
                 color: shown === 0 ? "#202020" : "#fafafa"
                 border.color: board.game.selected === square.index ? "#2a7de1" : "#505050"
@@ -174,13 +205,12 @@ Item {
     Rectangle {  // the moving piece
         visible: board.movingTo >= 0
         readonly property point at: board.pointAt(board.progress)
-        readonly property int piece: board.movingTo >= 0 && board.cells.length > board.movingTo ? board.cells[board.movingTo] : 2
         x: at.x - board.radius
         y: at.y - board.radius
         width: 2 * board.radius
         height: width
         radius: width / 2
-        color: piece === 0 ? "#202020" : "#fafafa"
+        color: board.movingPiece === 0 ? "#202020" : "#fafafa"
         border.color: "#505050"
         z: 1
     }

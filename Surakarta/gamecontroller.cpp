@@ -41,7 +41,7 @@ GameController::GameController(const QString& folder, QObject* parent)
         result_.clear();
         game_id_++;
         game_flipped_ = flipped();
-        emit cleared();
+        Clear();
         Note("Game against " + (session_->Opponent().isEmpty() ? QString("an unnamed player") : session_->Opponent()) +
              ", playing " + player2str(session_->Side()));
         StartClock();
@@ -179,7 +179,7 @@ QString GameController::startLocal(int boardSize, int seconds, int maxNoCaptureR
     selected_ = -1;
     result_.clear();
     game_id_++;
-    emit cleared();
+    Clear();
     if (!record_.Start())
         emit notice("Cannot write the game record: " + record_.FileName());
     Note(QString("Local game, %1 x %1, %2 s a move").arg(boardSize).arg(seconds) +
@@ -210,7 +210,7 @@ QString GameController::startOnline(const QString& host, int port, const QString
     selected_ = -1;
     result_.clear();
     game_id_++;
-    emit cleared();
+    Clear();
     clock_.stop();
     time_left_ = 0;
     emit clockChanged();
@@ -262,7 +262,9 @@ void GameController::Play(const SurakartaMove& move) {
         Finish(response.end_reason_, response.winner_);
         return;
     }
-    StartClock(response.IsLegal() ? animation_ms_ : 0);  // the move's time starts once it is seen
+    // The move's time starts once it has been seen (after any move still being animated).
+    const auto until = std::chrono::duration_cast<std::chrono::milliseconds>(shown_at_ - std::chrono::steady_clock::now());
+    StartClock(std::max(0, static_cast<int>(until.count())));
     emit changed();
     Think();  // if it is the AI's turn: at once, as online, without waiting for the animation
 }
@@ -272,8 +274,9 @@ void GameController::Show(const SurakartaMove& move, int captured, const Surakar
     qreal length = 0;
     const QVariantList route = Route(before, move, length);
     // About 0.13 s a square at an even speed; short steps still visible, long captures not slow.
-    animation_ms_ = std::clamp(static_cast<int>(300 + 130 * length), 350, 1600);
-    emit moved(Index(move.to, before.Size()), route, captured, animation_ms_);
+    const int duration = std::clamp(static_cast<int>(300 + 130 * length), 350, 1600);
+    shown_at_ = std::max(shown_at_, std::chrono::steady_clock::now()) + std::chrono::milliseconds(duration);
+    emit moved(Index(move.to, before.Size()), route, captured, duration, static_cast<int>(before.At(move.from)));
 }
 
 QVariantList GameController::Route(const SurakartaState& before, const SurakartaMove& move, qreal& length) const {
@@ -429,7 +432,7 @@ void GameController::leave() {
     if (mode_ == Local && playing())
         record_.Close();
     game_id_++;
-    emit cleared();
+    Clear();
     mode_ = Idle;
     clock_.stop();
     time_left_ = 0;
@@ -495,10 +498,15 @@ void GameController::replayGo(int n) {
         }
     }
     if (!animated)
-        emit cleared();
+        Clear();
     state_ = state;
     replay_step_ = target;
     emit changed();
+}
+
+void GameController::Clear() {
+    shown_at_ = {};
+    emit cleared();
 }
 
 void GameController::Note(const QString& text) {
